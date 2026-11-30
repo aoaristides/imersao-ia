@@ -26,17 +26,17 @@ test("rolar até o topo carrega as anteriores sem mover a Mensagem visível, at�
       response.url().includes(`/api/conversations/${channel.id}/messages?before=`) &&
       response.status() === 200,
   );
-  // Rola ao topo e mede, no mesmo instante, onde a primeira Mensagem da página está na tela.
+  // Rola ao topo e mede, no mesmo instante, onde a segunda Mensagem da página está na tela (a primeira muda de forma ao ganhar vizinhas).
   const topBefore = await region.evaluate((element) => {
     element.scrollTop = 0;
-    const item = [...element.querySelectorAll("li")].find((li) => li.textContent?.includes("mensagem 71"));
+    const item = [...element.querySelectorAll("li")].find((li) => li.textContent?.includes("mensagem 72"));
     return item!.getBoundingClientRect().top;
   });
   await olderPage;
 
   await expect(text("mensagem 70")).toBeAttached();
   await expect(region.getByRole("listitem")).toHaveCount(100);
-  const topAfter = await text("mensagem 71").evaluate((element) => element.closest("li")!.getBoundingClientRect().top);
+  const topAfter = await text("mensagem 72").evaluate((element) => element.closest("li")!.getBoundingClientRect().top);
   expect(Math.abs(topAfter - topBefore)).toBeLessThanOrEqual(2);
 
   await region.evaluate((element) => {

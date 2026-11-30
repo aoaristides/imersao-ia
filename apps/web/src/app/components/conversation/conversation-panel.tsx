@@ -13,6 +13,8 @@ type ConversationPanelProps = {
   channelName: string;
   topic: string | null;
   firstPage: MessagePage;
+  timeZone: string;
+  renderedAt: string;
 };
 
 /** A parte viva da Conversa: o histórico no cache do SWR e a caixa de mensagem. */
@@ -21,6 +23,8 @@ export function ConversationPanel({
   channelName,
   topic,
   firstPage,
+  timeZone,
+  renderedAt,
 }: ConversationPanelProps) {
   const { messages, hasOlder, isLoadingOlder, olderError, loadOlder, appendMessage } =
     useMessageHistory(conversationId, firstPage);
@@ -52,6 +56,8 @@ export function ConversationPanel({
         channelName={channelName}
         topic={topic}
         messages={messages}
+        timeZone={timeZone}
+        renderedAt={renderedAt}
         hasOlder={hasOlder}
         isLoadingOlder={isLoadingOlder}
         olderError={olderError}
