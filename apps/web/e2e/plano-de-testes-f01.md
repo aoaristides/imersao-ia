@@ -35,5 +35,5 @@ dona do que é coberto; este plano é dono dos passos de cada cenário. Semente:
 ## Cenários das próximas tarefas (a escrever)
 
 Segunda aba e reabrir o
-navegador (T05), sair e voltar pelo histórico (T06), Sessão revogada (T07), tentativas demais
-(T08), falha ao verificar a Sessão (T09), teclado e acessibilidade com axe (T04 e T09).
+navegador (T06), sair e voltar pelo histórico (T06), Sessão revogada (T07), tentativas demais
+(T08), falha ao verificar a Sessão (T09), acessibilidade da tela de erro (T09).
