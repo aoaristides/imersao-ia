@@ -1,13 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUIDv7 } from 'node:crypto';
 import { LessThanOrEqual, Repository } from 'typeorm';
 import { normalizeEmail } from '../common/normalize-email.js';
 import type { Env } from '../config/env.schema.js';
 import { LoginAttemptsService } from '../login-attempts/login-attempts.service.js';
 import { PasswordHasher } from '../people/password-hasher.js';
 import { PeopleService } from '../people/people.service.js';
+import { Person } from '../people/person.entity.js';
 import { InvalidCredentialsError } from './invalid-credentials.error.js';
 import { Session } from './session.entity.js';
 import { UnauthenticatedError } from './unauthenticated.error.js';
@@ -67,21 +68,58 @@ export class SessionsService {
       await this.loginAttempts.recordFailure(normalizedEmail, attempt);
       throw new InvalidCredentialsError();
     }
+    const token = randomBytes(32).toString('base64url');
+    if (!(await this.insertIfPasswordUnchanged(person, token))) {
+      // A senha foi redefinida enquanto esta era verificada: vale como senha errada.
+      await this.loginAttempts.recordFailure(normalizedEmail, attempt);
+      throw new InvalidCredentialsError();
+    }
     await this.loginAttempts.confirmSuccess(normalizedEmail);
 
-    const token = randomBytes(32).toString('base64url');
+    return { token, person: this.toSessionPerson(person) };
+  }
+
+  /**
+   * Grava a Sessão só se o hash verificado ainda é o da Pessoa (LLD, "Sessão e login"). O
+   * `FOR SHARE` faz a gravação esperar uma redefinição em andamento e conferir a linha de novo
+   * no commit dela; com o hash trocado, nada é gravado. Devolve se gravou.
+   */
+  private async insertIfPasswordUnchanged(
+    person: Person,
+    token: string,
+  ): Promise<boolean> {
     const now = new Date();
     const ttlDays = this.config.get('SESSION_TTL_DAYS', { infer: true });
-    await this.sessions.save(
-      this.sessions.create({
-        personId: person.id,
-        tokenHash: hashToken(token),
-        expiresAt: new Date(now.getTime() + ttlDays * DAY_IN_MS),
-        lastUsedAt: now,
-      }),
+    const rows = await this.sessions.query<{ id: string }[]>(
+      `INSERT INTO sessions (id, person_id, token_hash, expires_at, last_used_at)
+       SELECT $1, people.id, $3, $4, $5
+         FROM people
+        WHERE people.id = $2 AND people.password_hash = $6
+          FOR SHARE
+       RETURNING id`,
+      [
+        randomUUIDv7(),
+        person.id,
+        hashToken(token),
+        new Date(now.getTime() + ttlDays * DAY_IN_MS),
+        now,
+        person.passwordHash,
+      ],
     );
+    return rows.length > 0;
+  }
 
-    return { token, person: this.toSessionPerson(person) };
+  /**
+   * Redefine a senha e revoga todas as Sessões da Pessoa numa transação só, nessa ordem; o hash é
+   * calculado antes, para o Argon2 não segurar a trava. Devolve quantas Sessões revogou.
+   */
+  async resetPassword(personId: string, password: string): Promise<number> {
+    const passwordHash = await this.passwords.hash(password);
+    return this.sessions.manager.transaction(async (manager) => {
+      await manager.update(Person, { id: personId }, { passwordHash });
+      const result = await manager.delete(Session, { personId });
+      return result.affected ?? 0;
+    });
   }
 
   /** Devolve a Pessoa da Sessão. Token desconhecido ou Sessão vencida é `unauthenticated`. */

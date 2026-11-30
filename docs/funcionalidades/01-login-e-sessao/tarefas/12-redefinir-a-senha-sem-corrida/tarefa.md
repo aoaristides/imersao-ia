@@ -1,6 +1,6 @@
 # 12: Redefinir a senha sem corrida
 
-**Status:** em andamento
+**Status:** concluída
 
 **O que construir:** redefinir a senha passa a revogar de fato todas as Sessões da Pessoa, também
 as de um login com a senha antiga que corre ao mesmo tempo. Hoje o comando revoga as Sessões e só
@@ -17,11 +17,11 @@ redefinição, justamente no caso de credencial comprometida (achado da revisão
 
 **Bloqueada por:** 11 (Limite de tentativas sem corrida)
 
-- [ ] **CA1** · Um login com a senha antiga que corre com a redefinição recebe
+- [x] **CA1** · Um login com a senha antiga que corre com a redefinição recebe
   `invalid_credentials` e não grava Sessão: a gravação espera a redefinição em andamento e confere
   de novo o hash.
-- [ ] **CA2** · O `reset-password` troca a senha e revoga as Sessões numa transação só; uma Sessão
+- [x] **CA2** · O `reset-password` troca a senha e revoga as Sessões numa transação só; uma Sessão
   gravada antes da redefinição é revogada, e os testes existentes do comando continuam passando.
-- [ ] **CA3** · O LLD, "Sessão e login", registra a gravação condicional da Sessão e a redefinição
+- [x] **CA3** · O LLD, "Sessão e login", registra a gravação condicional da Sessão e a redefinição
   atômica.
-- [ ] **CA4** · A verificação completa da API passa no contêiner.
+- [x] **CA4** · A verificação completa da API passa no contêiner.
