@@ -2,17 +2,23 @@ import type { INestApplication } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
+import { agingRoutes } from './support/aging-routes.js';
 import { authRoutes } from './support/auth-routes.js';
 import { createTestApp } from './support/create-test-app.js';
 import { uniqueEmail } from './support/unique-email.js';
 
+const DAY_IN_MS = 24 * 60 * 60 * 1000;
+const SESSION_TTL_DAYS = 30;
+
 describe('Sessões', () => {
   let app: INestApplication;
   let routes: ReturnType<typeof authRoutes>;
+  let aging: ReturnType<typeof agingRoutes>;
 
   beforeAll(async () => {
     app = await createTestApp();
     routes = authRoutes(app);
+    aging = agingRoutes(app);
   });
 
   afterAll(async () => {
@@ -113,6 +119,53 @@ describe('Sessões', () => {
       expect(response.body).toEqual({
         person: { id: person.id, name: person.name, email: person.email },
       });
+    });
+
+    it('renova a validade quando passou o intervalo de renovação', async () => {
+      const person = await routes.createPerson();
+      const { token } = await routes.login(person.email, person.password);
+      await aging.ageSession(token, {
+        lastUsedAt: new Date(Date.now() - 2 * DAY_IN_MS),
+      });
+
+      const response = await request(app.getHttpServer())
+        .get('/v1/sessions/current')
+        .set('Cookie', routes.cookieFor(token));
+
+      const session = await aging.findSession(token);
+      expect(response.status).toBe(200);
+      expect(session!.expiresAt.getTime()).toBeCloseTo(
+        Date.now() + SESSION_TTL_DAYS * DAY_IN_MS,
+        -4,
+      );
+      expect(session!.lastUsedAt.getTime()).toBeCloseTo(Date.now(), -4);
+    });
+
+    it('não renova antes do intervalo de renovação', async () => {
+      const person = await routes.createPerson();
+      const { token } = await routes.login(person.email, person.password);
+      const before = await aging.findSession(token);
+
+      await request(app.getHttpServer())
+        .get('/v1/sessions/current')
+        .set('Cookie', routes.cookieFor(token))
+        .expect(200);
+
+      expect(await aging.findSession(token)).toEqual(before);
+    });
+
+    it('responde 401 e apaga a Sessão vencida', async () => {
+      const person = await routes.createPerson();
+      const { token } = await routes.login(person.email, person.password);
+      await aging.ageSession(token, { expiresAt: new Date(Date.now() - 1000) });
+
+      const response = await request(app.getHttpServer())
+        .get('/v1/sessions/current')
+        .set('Cookie', routes.cookieFor(token));
+
+      expect(response.status).toBe(401);
+      expect(response.body.code).toBe('unauthenticated');
+      expect(await aging.findSession(token)).toBeNull();
     });
 
     it('responde 401 unauthenticated sem cookie', async () => {
