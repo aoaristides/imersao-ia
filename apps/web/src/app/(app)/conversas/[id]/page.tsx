@@ -1,7 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { ConversationHeader } from "@/app/components/conversation/conversation-header";
 import { ConversationPanel } from "@/app/components/conversation/conversation-panel";
-import { getConversation, listLatestMessages } from "@/app/services/chat-api";
+import { getConversation, getCurrentPerson, listLatestMessages } from "@/app/services/chat-api";
+import { initials } from "@/app/utils/initials";
 import { getSessionToken } from "@/app/services/session-cookie";
 import { getTimeZone } from "@/app/services/time-zone-cookie";
 import { sessionExpiredPathFor } from "@/app/utils/return-path";
@@ -17,17 +18,23 @@ export default async function ConversationPage({ params }: PageProps<"/conversas
     redirect(sessionExpiredPathFor(`/conversas/${id}`));
   }
 
-  const [conversation, history] = await Promise.all([
+  // A Pessoa da Sessão já foi lida pelo layout: a leitura memorizada não chama a API de novo.
+  const [conversation, history, session] = await Promise.all([
     getConversation(token, id),
     listLatestMessages(token, id),
+    getCurrentPerson(token),
   ]);
-  if (conversation.status === "unauthenticated" || history.status === "unauthenticated") {
+  if (
+    conversation.status === "unauthenticated" ||
+    history.status === "unauthenticated" ||
+    session.status === "unauthenticated"
+  ) {
     redirect(sessionExpiredPathFor(`/conversas/${id}`));
   }
   if (conversation.status === "not_found" || history.status === "not_found") {
     notFound();
   }
-  if (conversation.status === "failure" || history.status === "failure") {
+  if (conversation.status === "failure" || history.status === "failure" || session.status !== "ok") {
     // A tela de erro certa é da F02-T06 e da F02-T07; até lá, vale o erro padrão do Next.
     throw new Error("Não foi possível carregar a Conversa.");
   }
@@ -42,6 +49,11 @@ export default async function ConversationPage({ params }: PageProps<"/conversas
         channelName={channelName}
         topic={conversation.conversation.topic}
         firstPage={history.page}
+        author={{
+          id: session.person.id,
+          name: session.person.name,
+          initials: initials(session.person.name),
+        }}
         timeZone={await getTimeZone()}
         renderedAt={new Date().toISOString()}
       />

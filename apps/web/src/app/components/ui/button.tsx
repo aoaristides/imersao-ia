@@ -12,7 +12,7 @@ const buttonVariants = cva(
         secondary: "border border-border-strong bg-surface text-fg hover:bg-surface-subtle",
         ghost: "text-fg hover:bg-surface-subtle",
         danger: "bg-danger text-on-primary hover:bg-danger-hover",
-        link: "h-auto p-0 font-normal text-link hover:text-link-hover hover:underline",
+        link: "font-normal text-link hover:text-link-hover hover:underline",
       },
       size: {
         sm: "h-7 px-3 text-small",
@@ -20,6 +20,8 @@ const buttonVariants = cva(
         lg: "h-11 px-5 text-body",
       },
     },
+    // A variante `link` não tem altura nem padding: vem depois do tamanho, para vencer no `cn`.
+    compoundVariants: [{ variant: "link", className: "h-auto p-0" }],
     defaultVariants: { variant: "primary", size: "md" },
   },
 );

@@ -4,46 +4,42 @@ import { SendHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { IconButton } from "@/app/components/ui/icon-button";
 import { Textarea } from "@/app/components/ui/textarea";
+import { canSendText, charactersOverLimit, normalizeMessageText } from "@/app/utils/message-text";
 
 type MessageComposerProps = {
   channelName: string;
-  /** Envia o texto; devolve `true` quando a Mensagem foi gravada (a caixa então esvazia). */
-  onSend: (body: string) => Promise<boolean>;
-  /** Aviso de falha do último envio, mostrado abaixo da caixa. */
-  errorMessage?: string | null;
+  /** Põe a Mensagem na fila de envio, com o texto sem as pontas. A caixa esvazia em seguida. */
+  onSend: (body: string) => void;
 };
 
 /**
  * Caixa de mensagem: Enter envia (fora da composição de IME), Shift+Enter quebra a linha, e o
- * botão fica desabilitado com o texto vazio. O foco vai para ela ao abrir.
+ * botão fica desabilitado com o texto vazio ou acima do limite, que mostra quantos caracteres
+ * passaram. O foco vai para ela ao abrir e continua nela depois de enviar.
  */
-export function MessageComposer({ channelName, onSend, errorMessage }: MessageComposerProps) {
+export function MessageComposer({ channelName, onSend }: MessageComposerProps) {
   const [text, setText] = useState("");
-  const [isSending, setIsSending] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const canSend = text.trim() !== "" && !isSending;
+  const canSend = canSendText(text);
+  const overLimit = charactersOverLimit(text);
 
   useEffect(() => {
     textareaRef.current?.focus();
   }, []);
 
-  async function submit() {
+  function submit() {
     if (!canSend) {
       return;
     }
-    setIsSending(true);
-    const sent = await onSend(text);
-    setIsSending(false);
-    if (sent) {
-      setText("");
-    }
+    onSend(normalizeMessageText(text));
+    setText("");
     textareaRef.current?.focus();
   }
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
-      void submit();
+      submit();
     }
   }
 
@@ -57,34 +53,36 @@ export function MessageComposer({ channelName, onSend, errorMessage }: MessageCo
           onKeyDown={handleKeyDown}
           placeholder={`Mensagem para #${channelName}`}
           aria-label={`Mensagem para #${channelName}`}
+          aria-invalid={overLimit > 0 || undefined}
           rows={1}
           className="max-h-60 min-h-10 border-0 bg-transparent focus-visible:ring-0"
         />
         <div className="flex items-center justify-end gap-3 px-2 pb-2">
-          <p className="hidden items-center gap-1 text-caption text-fg-muted sm:flex">
-            <kbd className="rounded-control border border-border bg-surface-subtle px-1 font-sans">
-              Shift
-            </kbd>
-            <span aria-hidden>+</span>
-            <kbd className="rounded-control border border-border bg-surface-subtle px-1 font-sans">
-              Enter
-            </kbd>
-            para nova linha
-          </p>
+          {overLimit > 0 ? (
+            <p role="status" className="text-caption text-danger-fg">
+              {overLimit} {overLimit === 1 ? "caractere acima do limite" : "caracteres acima do limite"}
+            </p>
+          ) : (
+            <p className="hidden items-center gap-1 text-caption text-fg-muted sm:flex">
+              <kbd className="rounded-control border border-border bg-surface-subtle px-1 font-sans">
+                Shift
+              </kbd>
+              <span aria-hidden>+</span>
+              <kbd className="rounded-control border border-border bg-surface-subtle px-1 font-sans">
+                Enter
+              </kbd>
+              para nova linha
+            </p>
+          )}
           <IconButton
             icon={SendHorizontal}
             label="Enviar mensagem"
             tone={canSend ? "primary" : "default"}
             disabled={!canSend}
-            onClick={() => void submit()}
+            onClick={submit}
           />
         </div>
       </div>
-      {errorMessage && (
-        <p role="alert" className="mt-2 text-small text-danger-fg">
-          {errorMessage}
-        </p>
-      )}
     </div>
   );
 }
