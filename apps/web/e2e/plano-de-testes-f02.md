@@ -71,3 +71,11 @@ verificações do agente, em `tarefas/06-cair-na-ultima-conversa/erro-da-lista.m
 
 O esqueleto e o erro da barra lateral e do histórico são verificações do agente, em
 `tarefas/07-carregamento-e-erros-da-barra-lateral-e-da-conversa/erros-e-carregamento.md`.
+
+## Cenários da T08 (escritos)
+
+| Arquivo | Passos | Resultado esperado |
+| --- | --- | --- |
+| `conversa/gaveta-em-tela-estreita.spec.ts` | Em 767 de largura, abrir a Conversa; abrir a gaveta; Esc; abrir e clicar fora; abrir e escolher outro Canal. Em 1440, abrir a Conversa | Sem Rail nem barra lateral no shell e com o botão "Abrir navegação"; a gaveta ("Navegação") mostra o Rail e os Canais; Esc e o clique fora fecham, e o Esc devolve o foco ao botão; escolher um Canal muda a URL e fecha. Em 1440, sem o botão e com o Rail e a barra lateral |
+| `conversa/gaveta-na-home-vazia.spec.ts` | Em 767, abrir a Home sem Canais; clicar no botão | O botão aparece e abre a gaveta |
+| `acessibilidade/gaveta-sem-violacoes.spec.ts` | Em 767, abrir a gaveta; `@axe-core/playwright` | Sem violações |

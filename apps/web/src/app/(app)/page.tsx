@@ -4,6 +4,7 @@ import { EmptyState } from "@/app/components/ui/empty-state";
 import { listConversations } from "@/app/services/chat-api";
 import { readLastConversation } from "@/app/services/last-conversation-cookie";
 import { getSessionToken } from "@/app/services/session-cookie";
+import { NarrowHeader } from "@/app/components/workspace-nav/narrow-header";
 import { sessionExpiredPathFor } from "@/app/utils/return-path";
 
 /**
@@ -31,11 +32,14 @@ export default async function HomePage() {
   }
 
   return (
-    <div className="flex flex-1 items-center justify-center">
-      <EmptyState
-        title="Nenhuma conversa ainda"
-        description="Crie um canal ou comece uma conversa pela barra lateral."
-      />
-    </div>
+    <>
+      <NarrowHeader />
+      <div className="flex flex-1 items-center justify-center">
+        <EmptyState
+          title="Nenhuma conversa ainda"
+          description="Crie um canal ou comece uma conversa pela barra lateral."
+        />
+      </div>
+    </>
   );
 }

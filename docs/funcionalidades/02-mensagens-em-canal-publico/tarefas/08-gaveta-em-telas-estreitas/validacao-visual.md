@@ -30,3 +30,7 @@ clara aplicou o modo Light só ao frame, e ele foi removido depois.
 - **Itens de outras funcionalidades:** os mesmos da validação da F02-T02. São eles a Atividade no
   Rail, o botão de nova mensagem, as outras seções da Sidebar, o contador de Pessoas no cabeçalho e
   o botão de menções.
+- **Capturas do Figma:** as do frame são as já registradas nesta pasta. O MCP do Figma deste
+  ambiente não tem acesso ao arquivo (nem de leitura), então o frame não foi conferido ao vivo na
+  regravação das capturas da web, de 2026-11-30.
+- **Dados de teste:** o nome dos Canais, as Mensagens e a Pessoa (iniciais AS) são os do roteiro.

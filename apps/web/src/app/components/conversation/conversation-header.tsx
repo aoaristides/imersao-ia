@@ -1,4 +1,5 @@
 import { Hash } from "lucide-react";
+import { OpenNavigationButton } from "@/app/components/workspace-nav/navigation-drawer";
 import type { Conversation } from "@/app/services/chat-api";
 
 type ConversationHeaderProps = { conversation: Conversation };
@@ -7,6 +8,7 @@ type ConversationHeaderProps = { conversation: Conversation };
 export function ConversationHeader({ conversation }: ConversationHeaderProps) {
   return (
     <header className="flex h-header shrink-0 items-center gap-3 border-b border-border-subtle px-5">
+      <OpenNavigationButton />
       <h1 className="flex shrink-0 items-center gap-1 text-title font-black text-fg">
         <Hash size={18} aria-hidden />
         {conversation.name}

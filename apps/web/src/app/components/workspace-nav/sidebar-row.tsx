@@ -20,7 +20,7 @@ export function SidebarRow({ href, name }: SidebarRowProps) {
       href={href}
       aria-current={isActive ? "page" : undefined}
       className={cn(
-        "flex h-7 items-center gap-2 rounded-item px-2 text-body",
+        "flex h-11 items-center gap-2 rounded-item px-2 text-body md:h-7",
         isActive
           ? "bg-sidebar-active text-sidebar-on-active"
           : "text-sidebar-fg hover:bg-sidebar-hover hover:text-sidebar-fg-strong",
