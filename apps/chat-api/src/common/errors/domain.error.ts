@@ -6,4 +6,7 @@ import type { ErrorCode } from './error-code.js';
  */
 export abstract class DomainError extends Error {
   abstract readonly code: ErrorCode;
+
+  /** Segundos até valer tentar de novo: o filter os põe no cabeçalho `Retry-After`. */
+  readonly retryAfterSeconds?: number;
 }

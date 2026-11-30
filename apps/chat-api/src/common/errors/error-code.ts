@@ -3,6 +3,7 @@ export type ErrorCode =
   | 'validation_failed'
   | 'invalid_credentials'
   | 'unauthenticated'
+  | 'too_many_login_attempts'
   | 'email_already_registered'
   | 'not_found'
   | 'payload_too_large'
@@ -17,6 +18,7 @@ export const ERROR_STATUS: Record<ErrorCode, number> = {
   validation_failed: 400,
   invalid_credentials: 401,
   unauthenticated: 401,
+  too_many_login_attempts: 429,
   email_already_registered: 409,
   not_found: 404,
   payload_too_large: 413,

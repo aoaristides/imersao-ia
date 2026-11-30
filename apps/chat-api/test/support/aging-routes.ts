@@ -45,5 +45,58 @@ export function agingRoutes(app: INestApplication) {
         ? null
         : { expiresAt: rows[0].expires_at, lastUsedAt: rows[0].last_used_at };
     },
+
+    /** Grava as datas dadas na linha de tentativas do e-mail. O que não vier fica como estava. */
+    async ageLoginAttempts(
+      email: string,
+      dates: LoginAttemptDates,
+    ): Promise<void> {
+      if (dates.firstFailedAt) {
+        await dataSource.query(
+          'UPDATE login_attempts SET first_failed_at = $1 WHERE email = $2',
+          [dates.firstFailedAt, email],
+        );
+      }
+      if (dates.blockedUntil) {
+        await dataSource.query(
+          'UPDATE login_attempts SET blocked_until = $1 WHERE email = $2',
+          [dates.blockedUntil, email],
+        );
+      }
+    },
+
+    /** Lê a linha de tentativas do e-mail, ou `null` se não existe. */
+    async findLoginAttempts(
+      email: string,
+    ): Promise<StoredLoginAttempts | null> {
+      const rows = await dataSource.query<
+        {
+          failed_count: number;
+          first_failed_at: Date;
+          blocked_until: Date | null;
+        }[]
+      >(
+        'SELECT failed_count, first_failed_at, blocked_until FROM login_attempts WHERE email = $1',
+        [email],
+      );
+      return rows.length === 0
+        ? null
+        : {
+            failedCount: rows[0].failed_count,
+            firstFailedAt: rows[0].first_failed_at,
+            blockedUntil: rows[0].blocked_until,
+          };
+    },
   };
+}
+
+export interface LoginAttemptDates {
+  firstFailedAt?: Date;
+  blockedUntil?: Date;
+}
+
+export interface StoredLoginAttempts {
+  failedCount: number;
+  firstFailedAt: Date;
+  blockedUntil: Date | null;
 }

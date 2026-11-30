@@ -50,6 +50,12 @@ dona do que é coberto; este plano é dono dos passos de cada cenário. Semente:
 | `sair/outra-aba-vai-para-entrar.spec.ts` | Duas abas logadas; sair numa; navegar para `/` na outra | A outra vai para Entrar |
 | `sair/voltar-depois-de-sair.spec.ts` | Conferir o `Cache-Control` de `/`; sair; voltar pelo histórico | `no-store`; fica em Entrar, sem a Home |
 
+## Cenários da T08 (escritos)
+
+| Arquivo | Passos | Resultado esperado |
+| --- | --- | --- |
+| `login/tentativas-demais.spec.ts` | Errar a senha 5 vezes; enviar de novo com a senha certa | Alert "Muitas tentativas de entrar. Aguarde alguns minutos e tente de novo.", E-mail e Senha preenchidos, ainda em Entrar |
+
 ## Cenários das próximas tarefas (a escrever)
 
-Tentativas demais (T08), falha ao verificar a Sessão (T09), acessibilidade da tela de erro (T09).
+Falha ao verificar a Sessão (T09), acessibilidade da tela de erro (T09).

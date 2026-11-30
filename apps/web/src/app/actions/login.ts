@@ -10,6 +10,7 @@ export type LoginState =
   | { status: "idle"; email: string }
   | { status: "invalid_input"; email: string; fieldErrors: LoginFieldErrors }
   | { status: "invalid_credentials"; email: string }
+  | { status: "too_many_attempts"; email: string }
   | { status: "failure"; email: string };
 
 /** Server Action de "Entrar": valida, chama a API pelo service e grava o cookie de sessão. */

@@ -42,6 +42,16 @@ export function authRoutes(app: INestApplication) {
       return response.body as LoginResult;
     },
 
+    /** Erra a senha pela rota, `times` vezes seguidas. Falha sozinho se alguma não responder 401. */
+    async failLogin(email: string, times = 1): Promise<void> {
+      for (let attempt = 0; attempt < times; attempt++) {
+        await request(app.getHttpServer())
+          .post('/v1/sessions')
+          .send({ email, password: 'senha-errada' })
+          .expect(401);
+      }
+    },
+
     /** Valor do cabeçalho `Cookie` com o token da Sessão. */
     cookieFor(token: string): string {
       return `${cookieName}=${token}`;

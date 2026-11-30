@@ -11,6 +11,7 @@ const INITIAL_STATE: LoginState = { status: "idle", email: "" };
 
 const INVALID_CREDENTIALS_MESSAGE = "E-mail ou senha incorretos. Confira os dados e tente de novo.";
 const FAILURE_MESSAGE = "Não foi possível entrar agora. Confira sua conexão e tente de novo.";
+const TOO_MANY_ATTEMPTS_MESSAGE = "Muitas tentativas de entrar. Aguarde alguns minutos e tente de novo.";
 
 /** Formulário de "Entrar": valida no envio, no cliente e (de novo) no Server Action. */
 export function LoginForm({ returnPath }: { returnPath: string }) {
@@ -47,7 +48,7 @@ export function LoginForm({ returnPath }: { returnPath: string }) {
       passwordRef.current?.focus();
     } else if (state.status === "invalid_input") {
       (state.fieldErrors.email ? emailRef : passwordRef).current?.focus();
-    } else if (state.status === "failure" && !isPending) {
+    } else if ((state.status === "failure" || state.status === "too_many_attempts") && !isPending) {
       focusedAtSubmitRef.current?.focus();
     }
   }, [state, isPending]);
@@ -98,9 +99,9 @@ export function LoginForm({ returnPath }: { returnPath: string }) {
           aria-describedby={passwordError ? fieldErrorId("password") : undefined}
         />
       </Field>
-      {showsServerResult && state.status === "failure" && (
+      {showsServerResult && (state.status === "failure" || state.status === "too_many_attempts") && (
         <p role="alert" className="text-small text-danger-fg">
-          {FAILURE_MESSAGE}
+          {state.status === "failure" ? FAILURE_MESSAGE : TOO_MANY_ATTEMPTS_MESSAGE}
         </p>
       )}
       <Button type="submit" size="lg" loading={isPending}>
