@@ -25,13 +25,13 @@ export async function GET(request: NextRequest) {
   }
 
   const result = await getCurrentPerson(token);
-  if (result.status === "ok") {
+  // Sessão válida, ou a API falhou (rede, 5xx, tempo esgotado): o cookie fica, e o caminho pedido
+  // mostra a tela pedida ou o erro de sessão com "Tentar de novo".
+  if (result.status !== "unauthenticated") {
     return redirectTo(request, safeReturnPath(returnPath));
   }
 
   const response = redirectTo(request, loginPathFor(returnPath));
-  if (result.status === "unauthenticated") {
-    response.cookies.set(env.SESSION_COOKIE_NAME, "", { ...sessionCookieOptions(), maxAge: 0 });
-  }
+  response.cookies.set(env.SESSION_COOKIE_NAME, "", { ...sessionCookieOptions(), maxAge: 0 });
   return response;
 }
