@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { BfcacheReload } from "@/app/components/bfcache-reload";
 import { Rail } from "@/app/components/workspace-nav/rail";
 import { Sidebar } from "@/app/components/workspace-nav/sidebar";
 import { getCurrentPerson } from "@/app/services/chat-api";
@@ -17,6 +18,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
 
   return (
     <div className="flex h-dvh">
+      <BfcacheReload />
       <Rail person={result.person} />
       <Sidebar />
       <main className="flex min-w-0 flex-1 items-center justify-center bg-surface">{children}</main>

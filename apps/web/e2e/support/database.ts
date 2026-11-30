@@ -21,3 +21,14 @@ export function deleteSessionsOf(personId: string): Promise<void> {
     await client.query("DELETE FROM sessions WHERE person_id = $1", [personId]);
   });
 }
+
+/** Quantas Sessões a Pessoa tem no banco. */
+export function countSessionsOf(personId: string): Promise<number> {
+  return withChatDatabase(async (client) => {
+    const result = await client.query<{ total: string }>(
+      "SELECT count(*) AS total FROM sessions WHERE person_id = $1",
+      [personId],
+    );
+    return Number(result.rows[0].total);
+  });
+}

@@ -7,3 +7,9 @@ export const CurrentPerson = createParamDecorator(
   (_data: unknown, context: ExecutionContext): SessionPerson =>
     context.switchToHttp().getRequest<AuthenticatedRequest>().person,
 );
+
+/** O id da Sessão apresentada, posto na requisição pelo `AuthGuard`. */
+export const CurrentSessionId = createParamDecorator(
+  (_data: unknown, context: ExecutionContext): string =>
+    context.switchToHttp().getRequest<AuthenticatedRequest>().sessionId,
+);

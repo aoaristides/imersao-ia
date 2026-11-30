@@ -61,3 +61,12 @@ export async function getCurrentPerson(sessionToken: string): Promise<CurrentPer
   }
   return { status: "failure" };
 }
+
+/** Sai: `DELETE /v1/sessions/current`. Devolve `false` se a API não confirmou (a Sessão pode já ter acabado). */
+export async function logout(sessionToken: string): Promise<boolean> {
+  const response = await request("/v1/sessions/current", {
+    method: "DELETE",
+    headers: { Cookie: `${env.SESSION_COOKIE_NAME}=${sessionToken}` },
+  });
+  return response?.status === 204;
+}

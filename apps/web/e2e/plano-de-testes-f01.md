@@ -40,7 +40,16 @@ dona do que é coberto; este plano é dono dos passos de cada cenário. Semente:
 | `sessao/navegador-reaberto-continua-logado.spec.ts` | Logada; salvar o estado do navegador; abrir um contexto novo com ele e `/` | Home, sem passar por Entrar |
 | `sessao/sessao-revogada-volta-para-entrar.spec.ts` | Logada; apagar as Sessões da Pessoa no banco; navegar para `/` | Vai para Entrar |
 
+## Cenários da T07 (escritos)
+
+| Arquivo | Passos | Resultado esperado |
+| --- | --- | --- |
+| `sair/menu-do-avatar.spec.ts` | Focar o avatar, Enter; Esc; clicar no avatar | Menu com o nome e um único item "Sair do Full Cycle"; Esc fecha e devolve o foco; o clique abre de novo |
+| `sair/sair-pelo-teclado.spec.ts` | Tab até o avatar, Enter, seta e Enter no item | Vai para Entrar, sem cookie e sem Sessão no banco |
+| `sair/sair-com-a-api-recusando.spec.ts` | Apagar a Sessão no banco; escolher "Sair do Full Cycle" | Vai para Entrar e o cookie some |
+| `sair/outra-aba-vai-para-entrar.spec.ts` | Duas abas logadas; sair numa; navegar para `/` na outra | A outra vai para Entrar |
+| `sair/voltar-depois-de-sair.spec.ts` | Conferir o `Cache-Control` de `/`; sair; voltar pelo histórico | `no-store`; fica em Entrar, sem a Home |
+
 ## Cenários das próximas tarefas (a escrever)
 
-Sair e voltar pelo histórico (T07), tentativas demais
-(T08), falha ao verificar a Sessão (T09), acessibilidade da tela de erro (T09).
+Tentativas demais (T08), falha ao verificar a Sessão (T09), acessibilidade da tela de erro (T09).

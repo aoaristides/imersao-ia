@@ -10,7 +10,10 @@ export function proxy(request: NextRequest) {
     // O layout logado não recebe a URL; o cabeçalho leva o caminho pedido até ele.
     const headers = new Headers(request.headers);
     headers.set(REQUESTED_PATH_HEADER, requestedPath);
-    return NextResponse.next({ request: { headers } });
+    // Tela logada não vai para o cache do navegador: voltar pelo histórico depois de sair não a mostra.
+    const response = NextResponse.next({ request: { headers } });
+    response.headers.set("Cache-Control", "no-store");
+    return response;
   }
 
   const url = request.nextUrl.clone();
