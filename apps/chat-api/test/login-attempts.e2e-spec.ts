@@ -150,5 +150,21 @@ describe('Limite de tentativas de login', () => {
 
       expect((await aging.findLoginAttempts(email))?.failedCount).toBe(2);
     });
+
+    it('verifica no máximo 5 senhas numa rajada de 10 falhas simultâneas e bloqueia o e-mail', async () => {
+      const person = await routes.createPerson();
+
+      const responses = await Promise.all(
+        Array.from({ length: 10 }, () => login(person.email, 'senha-errada')),
+      );
+
+      const statuses = responses
+        .map((response) => response.status)
+        .sort((a, b) => a - b);
+      expect(statuses).toEqual([...Array(5).fill(401), ...Array(5).fill(429)]);
+      expect(
+        (await aging.findLoginAttempts(person.email))?.blockedUntil,
+      ).not.toBeNull();
+    });
   });
 });

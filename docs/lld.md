@@ -554,9 +554,17 @@ Legenda: "livre" é o e-mail sem linha de tentativas; o estado vale por e-mail n
 - Durante o bloqueio, toda tentativa recebe `too_many_login_attempts`, mesmo com a senha certa,
   com o tempo que falta no `Retry-After`. Essas tentativas não contam nem estendem o bloqueio, e
   cada uma gera um log `warn`.
-- Um login certo fora do bloqueio apaga a contagem.
-- O incremento é atômico, no próprio `UPDATE` do upsert, para duas falhas simultâneas contarem as
-  duas.
+- A tentativa é contada antes da verificação da senha, no mesmo upsert que confere o bloqueio, e
+  um login certo apaga a contagem. Uma tentativa que falha por erro inesperado depois de contada
+  fica contada.
+- A tentativa de número acima de `tentativas de login` dentro da janela é recusada com
+  `too_many_login_attempts`, sem verificar a senha, com o tempo que falta da janela no
+  `Retry-After`. Assim, tentativas simultâneas não verificam mais senhas que o limite.
+- Um login certo não apaga um bloqueio em vigor: se o bloqueio entrou enquanto a senha era
+  verificada, a resposta é `too_many_login_attempts`.
+- A contagem é atômica, no próprio `UPDATE` do upsert, que devolve o número da tentativa: duas
+  tentativas simultâneas recebem números diferentes. Com a janela vencida, ou com um bloqueio já
+  vencido, a contagem recomeça em 1.
 - A resposta é a mesma para e-mail com e sem conta, para não revelar se o e-mail tem conta.
 
 **WebSocket**
