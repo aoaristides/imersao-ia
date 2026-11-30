@@ -50,3 +50,14 @@ A Home vazia segue provada por `login/entrar-ate-a-home.spec.ts`, da F01.
 | `conversa/mensagem-enviando.spec.ts` | Uma Mensagem gravada; segurar o POST do Server Action; enviar; liberar | A Mensagem aparece no fim, compacta, com a opacidade de "enviando"; ao liberar, vira a gravada no mesmo lugar |
 | `conversa/envios-em-sequencia.spec.ts` | Enviar três Mensagens em sequência rápida; recarregar | Ordem do envio na lista e depois de recarregar |
 | `conversa/falha-no-envio.spec.ts` | Abortar o POST; enviar; desfazer a rota e "Tentar de novo". Duas falhas, "Descartar" uma; recarregar | "Não foi possível enviar." com os dois botões; o reenvio grava uma Mensagem só; "Descartar" tira a Mensagem, e recarregar tira as que falharam |
+
+## Cenários da T06 (escritos)
+
+| Arquivo | Passos | Resultado esperado |
+| --- | --- | --- |
+| `conversa/home-abre-a-ultima-conversa.spec.ts` | Dois Canais; abrir o segundo; conferir o cookie; abrir `/`. Sem o cookie, abrir `/` | O cookie `fc_last_conversation` tem o id, `Path=/`, `SameSite=Lax` e 400 dias; a Home volta ao segundo; sem o cookie, vai ao primeiro |
+| `conversa/home-ignora-conversa-fora-da-lista.spec.ts` | Cookie com um Canal de que a Pessoa não é Membro, e com um uuid que não existe; abrir `/` | Vai ao primeiro da lista |
+
+A Home vazia segue provada por `login/entrar-ate-a-home.spec.ts` e por
+`acessibilidade/entrar-e-home-sem-violacoes.spec.ts`, da F01. O erro da lista e o carregamento são
+verificações do agente, em `tarefas/06-cair-na-ultima-conversa/erro-da-lista.md`.

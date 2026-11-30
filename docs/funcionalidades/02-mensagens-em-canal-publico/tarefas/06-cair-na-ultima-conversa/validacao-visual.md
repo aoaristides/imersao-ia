@@ -12,7 +12,7 @@ coleção Semantic; a captura clara aplicou o modo Light só a cada frame, remov
 
 ## Diferenças encontradas
 
-- **Barra lateral.** No carregamento, ela fica vazia, porque a lista também está esperando. No
+- **Barra lateral.** No carregamento, ela mostra os Canais já lidos (a navegação não a refaz). No
   erro, ela mostra a seção "Canais" vazia, e não "Não foi possível carregar suas conversas." com
   "Tentar de novo". O esqueleto e o erro da barra lateral são da F02-T07.
 - **Esqueletos e erro na área principal.** Batem com os frames: seis Mensagens de esqueleto no fim
