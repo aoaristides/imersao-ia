@@ -13,5 +13,5 @@ test("o endereço de um Canal sem Sessão leva a Entrar e, depois de entrar, vol
   await page.getByRole("button", { name: "Entrar" }).click();
 
   await expect(page).toHaveURL(`/conversas/${channel.id}`);
-  await expect(page.getByRole("heading", { name: channel.name })).toBeVisible();
+  await expect(page.getByRole("heading", { name: channel.name, level: 1 })).toBeVisible();
 });

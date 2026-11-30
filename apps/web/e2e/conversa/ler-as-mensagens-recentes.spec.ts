@@ -16,8 +16,8 @@ test("abre o Canal com o cabeçalho, as Mensagens mais recentes e o foco na caix
 
   await page.goto(`/conversas/${channel.id}`);
 
-  await expect(page.getByRole("heading", { name: channel.name })).toBeVisible();
-  await expect(page.getByText(channel.topic)).toBeVisible();
+  await expect(page.getByRole("heading", { name: channel.name, level: 1 })).toBeVisible();
+  await expect(page.getByText(channel.topic).first()).toBeVisible();
   const messages = page.getByRole("region", { name: `Mensagens de #${channel.name}` });
   const items = messages.getByRole("listitem");
   await expect(items).toHaveCount(3);

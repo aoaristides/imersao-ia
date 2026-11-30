@@ -21,6 +21,23 @@ describe('Mensagens', () => {
     await app.close();
   });
 
+  /** Grava `count` Mensagens seguidas, da mais antiga à mais nova, e devolve os ids nessa ordem. */
+  function seedHistory(channelId: string, authorId: string, count: number) {
+    const start = Date.now() - 24 * 3_600_000;
+    return channels.insertMessages(
+      channelId,
+      Array.from({ length: count }, (_, index) => ({
+        authorId,
+        body: `mensagem ${index + 1}`,
+        at: new Date(start + index * 1000),
+      })),
+    );
+  }
+
+  function messageIds(body: { messages: { id: string }[] }): string[] {
+    return body.messages.map((message) => message.id);
+  }
+
   async function signIn() {
     const person = await auth.createPerson({ name: 'Ana Souza' });
     const { token } = await auth.login(person.email, person.password);
@@ -74,6 +91,102 @@ describe('Mensagens', () => {
 
       expect(response.body.has_more).toBe(false);
       expect(response.body.messages).toHaveLength(1);
+    });
+
+    it('devolve as Mensagens anteriores a before, em ordem cronológica', async () => {
+      const { person, cookie } = await signIn();
+      const channel = await channels.createChannel();
+      const ids = await seedHistory(channel.id, person.id, 30);
+
+      const response = await request(app.getHttpServer())
+        .get(`/v1/conversations/${channel.id}/messages`)
+        .query({ before: ids[20], limit: 5 })
+        .set('Cookie', cookie);
+
+      expect(response.status).toBe(200);
+      expect(messageIds(response.body)).toEqual(ids.slice(15, 20));
+      expect(response.body.has_more).toBe(true);
+    });
+
+    it('respeita o limit pedido', async () => {
+      const { person, cookie } = await signIn();
+      const channel = await channels.createChannel();
+      await seedHistory(channel.id, person.id, 10);
+
+      const response = await request(app.getHttpServer())
+        .get(`/v1/conversations/${channel.id}/messages`)
+        .query({ limit: 3 })
+        .set('Cookie', cookie);
+
+      expect(response.body.messages).toHaveLength(3);
+      expect(response.body.has_more).toBe(true);
+    });
+
+    it('recusa before ou limit inválidos com validation_failed', async () => {
+      const { cookie } = await signIn();
+      const channel = await channels.createChannel();
+      const get = (query: Record<string, string>) =>
+        request(app.getHttpServer())
+          .get(`/v1/conversations/${channel.id}/messages`)
+          .query(query)
+          .set('Cookie', cookie);
+
+      const responses = await Promise.all([
+        get({ before: 'nao-e-uuid' }),
+        get({ limit: '0' }),
+        get({ limit: '101' }),
+        get({ limit: 'abc' }),
+        get({ limit: '1.5' }),
+      ]);
+
+      for (const response of responses) {
+        expect(response.status).toBe(400);
+        expect(response.body.code).toBe('validation_failed');
+      }
+    });
+
+    it('as páginas encadeadas cobrem o histórico inteiro sem repetir nem pular', async () => {
+      const { person, cookie } = await signIn();
+      const channel = await channels.createChannel();
+      const ids = await seedHistory(channel.id, person.id, 25);
+      const received: string[][] = [];
+      const hasMore: boolean[] = [];
+
+      let before: string | undefined;
+      do {
+        const response = await request(app.getHttpServer())
+          .get(`/v1/conversations/${channel.id}/messages`)
+          .query({ limit: 10, ...(before ? { before } : {}) })
+          .set('Cookie', cookie);
+        const page = messageIds(response.body);
+        received.unshift(page);
+        hasMore.push(response.body.has_more as boolean);
+        before = page[0];
+      } while (hasMore.at(-1));
+
+      expect(received.flat()).toEqual(ids);
+      expect(received.map((page) => page.length)).toEqual([5, 10, 10]);
+      expect(hasMore).toEqual([true, true, false]);
+    });
+
+    it('usa o tamanho padrão e aceita o máximo', async () => {
+      const { person, cookie } = await signIn();
+      const channel = await channels.createChannel();
+      await seedHistory(channel.id, person.id, 105);
+      const get = (query: Record<string, string>) =>
+        request(app.getHttpServer())
+          .get(`/v1/conversations/${channel.id}/messages`)
+          .query(query)
+          .set('Cookie', cookie);
+
+      const [byDefault, byMaximum] = await Promise.all([
+        get({}),
+        get({ limit: '100' }),
+      ]);
+
+      expect(byDefault.body.messages).toHaveLength(50);
+      expect(byMaximum.body.messages).toHaveLength(100);
+      expect(byMaximum.body.has_more).toBe(true);
     });
 
     it('responde 404 nas Mensagens de uma Conversa sem participação', async () => {

@@ -19,5 +19,5 @@ test("a barra lateral lista os Canais em ordem alfabética e abre um pelo clique
   await sidebar.getByRole("link", { name: second.name }).click();
 
   await expect(page).toHaveURL(`/conversas/${second.id}`);
-  await expect(page.getByRole("heading", { name: second.name })).toBeVisible();
+  await expect(page.getByRole("heading", { name: second.name, level: 1 })).toBeVisible();
 });
