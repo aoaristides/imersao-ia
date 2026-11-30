@@ -24,11 +24,21 @@ docker compose -f compose.yaml exec web <comando>
 | `pnpm exec tsc --noEmit` | Checagem de tipos |
 | `pnpm build` | Compila a aplicação para produção |
 
+Os testes de ponta a ponta rodam no contêiner `e2e` (que sobe pelo `profile`, como em "Execução no Docker" do `AGENTS.md` da raiz), com o ambiente de pé e a web rodando:
+
+| Comando | O que faz |
+| --- | --- |
+| `docker compose -f compose.yaml exec e2e npm run test:e2e` | Roda os testes do Playwright (`e2e/`), só no Chromium |
+| `docker compose -f compose.yaml exec e2e npx playwright cli --help` | O `playwright-cli` do `@playwright/test` instalado, sem instalação global |
+
+Para escrever e corrigir testes de ponta a ponta, use a skill `playwright-cli`.
+
 ## Verificação completa
 
 1. `pnpm lint`
 2. `pnpm exec tsc --noEmit`
 3. `pnpm build`
+4. `docker compose -f compose.yaml exec e2e npm run test:e2e`, no contêiner `e2e`
 
 ## Server Components
 
