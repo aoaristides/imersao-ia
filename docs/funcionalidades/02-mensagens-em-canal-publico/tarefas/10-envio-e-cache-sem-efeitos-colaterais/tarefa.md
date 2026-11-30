@@ -1,6 +1,6 @@
 # 10: Envio e cache sem efeitos colaterais
 
-**Status:** em andamento
+**Status:** concluída
 
 **O que construir:** três correções achadas na revisão da F02, sem comportamento novo de produto:
 - o reenvio de um `client_id` só vale na mesma Conversa; em outra, a API recusa em vez de devolver
@@ -22,10 +22,10 @@ Referências:
 
 **Bloqueada por:** 09 (Comando de canais e conta nova nos canais)
 
-- [ ] **CA1** · O mesmo `client_id` reenviado pelo mesmo autor em outra Conversa recebe 400
+- [x] **CA1** · O mesmo `client_id` reenviado pelo mesmo autor em outra Conversa recebe 400
   `validation_failed`, e nada é gravado nela.
-- [ ] **CA2** · Com o cookie já no fuso do navegador e o servidor renderizando outro fuso, o
+- [x] **CA2** · Com o cookie já no fuso do navegador e o servidor renderizando outro fuso, o
   cliente não regrava o cookie nem renderiza a rota de novo.
-- [ ] **CA3** · Um envio cuja resposta chega depois de a Pessoa abrir outro Canal não deixa o
+- [x] **CA3** · Um envio cuja resposta chega depois de a Pessoa abrir outro Canal não deixa o
   histórico velho: ao voltar, ela vê a própria Mensagem e as que chegaram nesse intervalo.
-- [ ] **CA4** · A verificação completa da API e da web passa no contêiner.
+- [x] **CA4** · A verificação completa da API e da web passa no contêiner.

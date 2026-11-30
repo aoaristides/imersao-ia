@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { sendMessageAction } from "@/app/actions/send-message";
 import type { Message, MessageAuthor } from "@/app/services/chat-api";
 import { sessionExpiredPathFor } from "@/app/utils/return-path";
@@ -24,6 +24,15 @@ type UsePendingMessagesOptions = {
 export function usePendingMessages({ conversationId, author, onSent }: UsePendingMessagesOptions) {
   const [pending, setPending] = useState<PendingMessage[]>([]);
   const queueRef = useRef<Promise<void>>(Promise.resolve());
+  // Depois de sair da Conversa, a resposta de um envio não mexe no cache: ele foi descartado na
+  // saída, e regravá-lo deixaria a primeira página velha. A Mensagem volta com a do servidor.
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   function setStatus(clientId: string, status: PendingMessage["status"]) {
     setPending((current) =>
@@ -38,6 +47,9 @@ export function usePendingMessages({ conversationId, author, onSent }: UsePendin
   async function deliver(clientId: string, body: string): Promise<void> {
     try {
       const result = await sendMessageAction({ conversationId, clientId, body });
+      if (!isMountedRef.current) {
+        return;
+      }
       if (result.kind === "ok") {
         await onSent(result.message);
         remove(clientId);

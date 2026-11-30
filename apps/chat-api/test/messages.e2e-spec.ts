@@ -318,6 +318,32 @@ describe('Mensagens', () => {
       expect(rows).toEqual([{ id: first.body.message.id, body: 'Olá, time' }]);
     });
 
+    it('recusa o client_id já usado pelo autor em outra Conversa', async () => {
+      const { cookie } = await signIn();
+      const first = await channels.createChannel();
+      const second = await channels.createChannel();
+      const clientId = randomUUID();
+      await request(app.getHttpServer())
+        .post(`/v1/conversations/${first.id}/messages`)
+        .set('Cookie', cookie)
+        .send({ client_id: clientId, body: 'No primeiro Canal' })
+        .expect(201);
+
+      const response = await request(app.getHttpServer())
+        .post(`/v1/conversations/${second.id}/messages`)
+        .set('Cookie', cookie)
+        .send({ client_id: clientId, body: 'No segundo Canal' });
+
+      const rows = await app
+        .get(DataSource)
+        .query<unknown[]>('SELECT 1 FROM messages WHERE conversation_id = $1', [
+          second.id,
+        ]);
+      expect(response.status).toBe(400);
+      expect(response.body.code).toBe('validation_failed');
+      expect(rows).toEqual([]);
+    });
+
     it('dois envios simultâneos com o mesmo client_id gravam uma linha só', async () => {
       const { person, cookie } = await signIn();
       const channel = await channels.createChannel();
