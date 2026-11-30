@@ -41,3 +41,12 @@ A Home vazia segue provada por `login/entrar-ate-a-home.spec.ts`, da F01.
 | `conversa/mensagens-agrupadas-por-dia.spec.ts` | Canal com uma Mensagem de ontem e três de hoje (duas do mesmo autor com 2 minutos de diferença); abrir. Outro Canal com duas do mesmo autor a 6 minutos | Divisores "Ontem" e "Hoje"; a segunda do autor é compacta (sem nome nem avatar, com a hora na calha); a de outra Pessoa é completa; depois do intervalo, a Mensagem é completa |
 | `conversa/links-e-texto-puro.spec.ts` | Mensagens com um `https://`, com marcação HTML e com `javascript:`/`www.`; clicar no link | O link abre em outra aba, com `target="_blank"` e `rel="noopener noreferrer"`, sem o ponto final; a marcação aparece como texto; os outros esquemas ficam texto |
 | `conversa/hora-no-fuso-do-navegador.spec.ts` | Navegador em `Asia/Tokyo`; Mensagem às 17:10 UTC; abrir | Cookie `fc_tz` gravado; hora 02:10 e divisor com o dia do fuso; sem aviso de hidratação |
+
+## Cenários da T05 (escritos)
+
+| Arquivo | Passos | Resultado esperado |
+| --- | --- | --- |
+| `conversa/limite-de-caracteres.spec.ts` | Escrever 4012, 4001 e 4000 caracteres; 4000 e 4001 emojis; caixa vazia ou só com espaços; Enter | "12 caracteres acima do limite" ("1 caractere ..." no singular), botão desabilitado e Enter sem enviar; no limite, o aviso some; o emoji conta 1; vazio desabilita |
+| `conversa/mensagem-enviando.spec.ts` | Uma Mensagem gravada; segurar o POST do Server Action; enviar; liberar | A Mensagem aparece no fim, compacta, com a opacidade de "enviando"; ao liberar, vira a gravada no mesmo lugar |
+| `conversa/envios-em-sequencia.spec.ts` | Enviar três Mensagens em sequência rápida; recarregar | Ordem do envio na lista e depois de recarregar |
+| `conversa/falha-no-envio.spec.ts` | Abortar o POST; enviar; desfazer a rota e "Tentar de novo". Duas falhas, "Descartar" uma; recarregar | "Não foi possível enviar." com os dois botões; o reenvio grava uma Mensagem só; "Descartar" tira a Mensagem, e recarregar tira as que falharam |

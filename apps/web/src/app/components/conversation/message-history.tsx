@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { ConversationIntro } from "@/app/components/conversation/conversation-intro";
 import { MessageItem } from "@/app/components/message/message-item";
 import { Spinner } from "@/app/components/ui/spinner";
+import type { PendingMessage } from "@/app/hooks/use-pending-messages";
 import type { Message } from "@/app/services/chat-api";
 import { dayKey, dayLabel } from "@/app/utils/day-label";
 import { isCompact } from "@/app/utils/message-grouping";
@@ -14,7 +15,12 @@ const LOAD_MARGIN_PX = 300;
 type MessageHistoryProps = {
   channelName: string;
   topic: string | null;
+  /** As Mensagens gravadas, em ordem cronológica. */
   messages: Message[];
+  /** As ainda não gravadas ("enviando" e "falhou"), na ordem do envio: sempre depois das gravadas. */
+  pending: PendingMessage[];
+  onRetry: (clientId: string) => void;
+  onDiscard: (clientId: string) => void;
   /** Fuso em que as horas e os dias saem: o mesmo no servidor e no cliente. */
   timeZone: string;
   /** Instante da renderização no servidor, contra o qual "Hoje" e "Ontem" são calculados. */
@@ -36,6 +42,9 @@ export function MessageHistory({
   channelName,
   topic,
   messages,
+  pending,
+  onRetry,
+  onDiscard,
   timeZone,
   renderedAt,
   hasOlder,
@@ -52,7 +61,15 @@ export function MessageHistory({
    */
   const anchorRef = useRef<{ id: string; offset: number } | null>(null);
   const firstMessageId = messages.at(0)?.id;
-  const lastMessageId = messages.at(-1)?.id;
+  // As pendentes vêm sempre depois das gravadas; uma que acabou de ser gravada já está no cache.
+  const savedClientIds = new Set(messages.map((message) => message.clientId));
+  const entries: (Message | PendingMessage)[] = [
+    ...messages,
+    ...pending.filter((message) => !savedClientIds.has(message.clientId)),
+  ];
+  const last = entries.at(-1);
+  // Muda quando entra uma Mensagem ou quando a última muda de estado (a falha ganha uma linha).
+  const lastMessageId = last ? `${last.clientId}:${"status" in last ? last.status : "sent"}` : undefined;
 
   function offsetOf(scroll: HTMLElement, id: string): number | null {
     const item = scroll.querySelector(`[data-message-id="${id}"]`);
@@ -146,17 +163,22 @@ export function MessageHistory({
           <ConversationIntro channelName={channelName} topic={topic} />
         )}
         <ol aria-label={`Mensagens de #${channelName}`}>
-          {messages.map((message, index) => {
-            const previous = messages[index - 1];
+          {entries.map((message, index) => {
+            const previous = entries[index - 1];
             const isNewDay =
               !previous || dayKey(previous.createdAt, timeZone) !== dayKey(message.createdAt, timeZone);
+            const status = "status" in message ? message.status : undefined;
             return (
               <MessageItem
-                key={message.id}
+                // O `client_id` não muda quando a Mensagem "enviando" vira a gravada: ela não sai do lugar.
+                key={message.clientId}
                 message={message}
                 timeZone={timeZone}
                 compact={isCompact(previous, message, timeZone)}
                 dayLabel={isNewDay ? dayLabel(message.createdAt, renderedAt, timeZone) : undefined}
+                status={status}
+                onRetry={() => onRetry(message.clientId)}
+                onDiscard={() => onDiscard(message.clientId)}
               />
             );
           })}

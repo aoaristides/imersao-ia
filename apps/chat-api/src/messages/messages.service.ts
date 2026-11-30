@@ -1,3 +1,4 @@
+import { randomUUIDv7 } from 'node:crypto';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import type { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { Inject, Injectable } from '@nestjs/common';
@@ -65,7 +66,11 @@ export class MessagesService {
     };
   }
 
-  /** Grava a Mensagem da Pessoa na Conversa. */
+  /**
+   * Grava a Mensagem da Pessoa na Conversa. O mesmo `client_id` do mesmo autor devolve a Mensagem
+   * já gravada, sem gravar outra (o texto do reenvio é ignorado): a inserção ignora o conflito na
+   * unicidade (`author_id`, `client_id`), e dois envios simultâneos gravam uma linha só.
+   */
   async send(
     conversationId: string,
     author: { id: string; name: string },
@@ -74,14 +79,28 @@ export class MessagesService {
     await this.conversations.getForMember(conversationId, author.id);
 
     const messages = this.txHost.tx.getRepository(Message);
-    const message = await messages.save(
-      messages.create({
+    // Fora do `save`, o `@BeforeInsert` não roda: o id UUID v7 vem daqui.
+    await messages
+      .createQueryBuilder()
+      .insert()
+      .values({
+        id: randomUUIDv7(),
         conversationId,
         authorId: author.id,
         clientId: input.clientId,
         body: input.body,
-      }),
-    );
+      })
+      .orIgnore()
+      .execute();
+
+    const message = await this.findStored(author.id, input.clientId);
     return toMessageResponse(message, author);
+  }
+
+  /** A Mensagem que o autor já gravou com esse `client_id`. */
+  private findStored(authorId: string, clientId: string): Promise<Message> {
+    return this.txHost.tx
+      .getRepository(Message)
+      .findOneByOrFail({ authorId, clientId });
   }
 }

@@ -5,9 +5,10 @@ do Figma (arquivo `slack`, página Telas). O tema escuro da web é o `data-theme
 Figma, a página Telas está no modo Dark da coleção Semantic; a captura clara aplicou o modo Light
 só a cada frame, removido depois.
 
-Os dados da web imitam os dos frames: `#geral` do banco de desenvolvimento com as Mensagens das
-mesmas Pessoas, apagadas depois. A Mensagem "enviando" foi segurada na rota do Server Action, e a
-falha veio da mesma rota abortada.
+Os dados da web imitam os dos frames: um Canal `e2e-` de teste (o `#geral` do Figma não existe no
+banco de testes), com as Mensagens das mesmas Pessoas. A Mensagem "enviando" foi segurada na
+rota do Server Action, e a falha veio da mesma rota abortada. O Canal e as Pessoas de teste ficam
+no banco, como as dos testes de ponta a ponta.
 
 | Estado | Frame | Web, claro | Figma, claro | Web, escuro | Figma, escuro |
 | --- | --- | --- | --- | --- | --- |
@@ -27,3 +28,6 @@ falha veio da mesma rota abortada.
   `danger-fg` no lugar da dica e o botão desabilitado batem com o frame.
 - **Começo do Canal, divisor "Ontem", linha ativa e itens de outras funcionalidades:** os mesmos
   das validações da F02-T02 e da F02-T04.
+- **Falha na forma compacta.** Nas capturas, a Mensagem que falha vem logo depois de outra da mesma
+  Pessoa e por isso é compacta (sem avatar nem nome), com o aviso e os dois botões sob o texto,
+  como a forma completa do frame.

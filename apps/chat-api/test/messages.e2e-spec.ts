@@ -293,6 +293,54 @@ describe('Mensagens', () => {
       expect(response.body.code).toBe('validation_failed');
     });
 
+    it('o mesmo client_id devolve a Mensagem já gravada, sem gravar outra', async () => {
+      const { person, cookie } = await signIn();
+      const channel = await channels.createChannel();
+      const clientId = randomUUID();
+      const first = await request(app.getHttpServer())
+        .post(`/v1/conversations/${channel.id}/messages`)
+        .set('Cookie', cookie)
+        .send({ client_id: clientId, body: 'Olá, time' });
+
+      const response = await request(app.getHttpServer())
+        .post(`/v1/conversations/${channel.id}/messages`)
+        .set('Cookie', cookie)
+        .send({ client_id: clientId, body: 'Outro texto, ignorado' });
+
+      const rows = await app
+        .get(DataSource)
+        .query<{ id: string; body: string }[]>(
+          'SELECT id, body FROM messages WHERE author_id = $1 AND client_id = $2',
+          [person.id, clientId],
+        );
+      expect(response.status).toBe(201);
+      expect(response.body.message).toEqual(first.body.message);
+      expect(rows).toEqual([{ id: first.body.message.id, body: 'Olá, time' }]);
+    });
+
+    it('dois envios simultâneos com o mesmo client_id gravam uma linha só', async () => {
+      const { person, cookie } = await signIn();
+      const channel = await channels.createChannel();
+      const clientId = randomUUID();
+      const send = () =>
+        request(app.getHttpServer())
+          .post(`/v1/conversations/${channel.id}/messages`)
+          .set('Cookie', cookie)
+          .send({ client_id: clientId, body: 'Olá, time' });
+
+      const [first, second] = await Promise.all([send(), send()]);
+
+      const rows = await app
+        .get(DataSource)
+        .query<{ id: string }[]>(
+          'SELECT id FROM messages WHERE author_id = $1 AND client_id = $2',
+          [person.id, clientId],
+        );
+      expect([first.status, second.status]).toEqual([201, 201]);
+      expect(first.body.message.id).toBe(second.body.message.id);
+      expect(rows).toHaveLength(1);
+    });
+
     it('recusa client_id que não é uuid com validation_failed', async () => {
       const { cookie } = await signIn();
       const channel = await channels.createChannel();

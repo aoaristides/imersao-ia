@@ -2,9 +2,7 @@
 
 import { type Message, sendMessage } from "@/app/services/chat-api";
 import { getSessionToken } from "@/app/services/session-cookie";
-
-/** Tamanho máximo da Mensagem, em pontos de código (LLD, "Valores e configuração"). */
-const MAX_MESSAGE_LENGTH = 4000;
+import { canSendText, normalizeMessageText } from "@/app/utils/message-text";
 
 export type SendMessageInput = { conversationId: string; clientId: string; body: string };
 
@@ -20,8 +18,8 @@ export type SendMessageActionResult =
  * de código) e chama a API pelo service. O `client_id` vem do cliente, para o reenvio não duplicar.
  */
 export async function sendMessageAction(input: SendMessageInput): Promise<SendMessageActionResult> {
-  const body = String(input.body ?? "").trim();
-  if (body === "" || Array.from(body).length > MAX_MESSAGE_LENGTH) {
+  const body = normalizeMessageText(String(input.body ?? ""));
+  if (!canSendText(body)) {
     return { kind: "invalid" };
   }
 
