@@ -1,15 +1,22 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { env } from "./app/config/env";
+import { loginPathFor, REQUESTED_PATH_HEADER } from "./app/utils/return-path";
 
 /** Confere só se o cookie de sessão existe; quem valida a Sessão de verdade é a API do chat. */
 export function proxy(request: NextRequest) {
+  const requestedPath = request.nextUrl.pathname + request.nextUrl.search;
+
   if (request.cookies.has(env.SESSION_COOKIE_NAME)) {
-    return NextResponse.next();
+    // O layout logado não recebe a URL; o cabeçalho leva o caminho pedido até ele.
+    const headers = new Headers(request.headers);
+    headers.set(REQUESTED_PATH_HEADER, requestedPath);
+    return NextResponse.next({ request: { headers } });
   }
 
   const url = request.nextUrl.clone();
-  url.pathname = "/entrar";
-  url.search = "";
+  const [pathname, search] = loginPathFor(requestedPath).split("?");
+  url.pathname = pathname;
+  url.search = search ? `?${search}` : "";
   return NextResponse.redirect(url);
 }
 

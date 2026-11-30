@@ -1,8 +1,10 @@
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Rail } from "@/app/components/workspace-nav/rail";
 import { Sidebar } from "@/app/components/workspace-nav/sidebar";
 import { getCurrentPerson } from "@/app/services/chat-api";
 import { getSessionToken } from "@/app/services/session-cookie";
+import { REQUESTED_PATH_HEADER, sessionExpiredPathFor } from "@/app/utils/return-path";
 
 /** Layout das telas logadas: verifica a Sessão na API a cada renderização. */
 export default async function AppLayout({ children }: LayoutProps<"/">) {
@@ -10,7 +12,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   // Sem Sessão válida (ou, nesta tarefa, sem conseguir verificar), vai pela rota que apaga o cookie.
   const result = token ? await getCurrentPerson(token) : null;
   if (result?.status !== "ok") {
-    redirect("/api/session/expired");
+    redirect(sessionExpiredPathFor((await headers()).get(REQUESTED_PATH_HEADER)));
   }
 
   return (
