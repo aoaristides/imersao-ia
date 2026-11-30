@@ -93,6 +93,15 @@ Antes de adicionar um import num arquivo de service, confira em qual dos dois gr
 
 A mesma regra vale para o repository: ele não importa nada de HTTP.
 
+### Transações
+
+A transação passa de um service a outro pelo contexto do CLS (`@nestjs-cls/transactional`, registrado no `DatabaseModule`):
+
+- **Quem orquestra** (o método de service que grava por mais de um service) leva `@Transactional()`.
+- **Quem participa** acessa o banco pelo `TransactionHost<TransactionalAdapterTypeOrm>` (`txHost.tx.getRepository(Entidade)`), e não pelo repositório injetado, para entrar na transação em curso. Fora de uma transação, o `tx` usa a conexão comum.
+- **Fora do HTTP** não há o middleware que abre o contexto: o código que chama os services o envolve com `ClsService.run`, como o `cli.ts` do comando de contas e os testes de integração que usam `@Transactional()`.
+- A entidade continua registrada pelo `TypeOrmModule.forFeature` do módulo dela, por causa do `autoLoadEntities`.
+
 ### Erros
 
 O service lança erro de domínio, e só o exception filter global conhece o HTTP.
