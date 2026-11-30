@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { ConversationHeader } from "@/app/components/conversation/conversation-header";
+import { RememberConversation } from "@/app/components/conversation/remember-conversation";
 import { ConversationPanel } from "@/app/components/conversation/conversation-panel";
 import { getConversation, getCurrentPerson, listLatestMessages } from "@/app/services/chat-api";
 import { initials } from "@/app/utils/initials";
@@ -42,6 +43,7 @@ export default async function ConversationPage({ params }: PageProps<"/conversas
   const channelName = conversation.conversation.name ?? "";
   return (
     <>
+      <RememberConversation conversationId={id} />
       <ConversationHeader conversation={conversation.conversation} />
       <ConversationPanel
         key={id}

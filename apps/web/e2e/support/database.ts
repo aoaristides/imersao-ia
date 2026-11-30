@@ -93,3 +93,8 @@ export function insertPerson(name: string): Promise<{ id: string; name: string }
     return person;
   });
 }
+
+/** Cria um Canal público sem nenhuma participação: a Conversa de que ninguém do teste é Membro. */
+export function createChannelWithoutMember(): Promise<ChannelRow> {
+  return insertChannel({ memberIds: [], nameSuffix: "alheio" });
+}
