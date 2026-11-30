@@ -92,8 +92,9 @@ Tabela `messages`, `planejada`:
 - **Texto:** a API remove os espaços e as quebras de linha das pontas e então valida. Vazio é
   recusado, e o limite é de 4000 caracteres, contados como pontos de código Unicode, igual ao
   `char_length` do Postgres e ao contador da caixa de mensagem na web. Um emoji conta 1.
-- **Envio repetido:** o mesmo `client_id` do mesmo autor devolve a Mensagem já gravada, com o mesmo
-  201, sem gravar outra (LLD, seção "Concorrência e idempotência"). O texto do reenvio é ignorado.
+- **Envio repetido:** o mesmo `client_id` do mesmo autor na mesma Conversa devolve a Mensagem já
+  gravada, com o mesmo 201, sem gravar outra; em outra Conversa, recebe `validation_failed` (LLD,
+  seção "Concorrência e idempotência"). O texto do reenvio é ignorado.
 
 ### Rotas (API do chat)
 
