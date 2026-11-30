@@ -7,9 +7,12 @@ import { Textarea } from "@/app/components/ui/textarea";
 import { canSendText, charactersOverLimit, normalizeMessageText } from "@/app/utils/message-text";
 
 type MessageComposerProps = {
-  channelName: string;
+  /** Sem o nome (a Conversa ainda não carregou), o texto de apoio é só "Mensagem". */
+  channelName?: string;
   /** Põe a Mensagem na fila de envio, com o texto sem as pontas. A caixa esvazia em seguida. */
-  onSend: (body: string) => void;
+  onSend?: (body: string) => void;
+  /** Enquanto o histórico não está pronto: a caixa e o botão ficam desabilitados e sem foco. */
+  disabled?: boolean;
 };
 
 /**
@@ -17,21 +20,24 @@ type MessageComposerProps = {
  * botão fica desabilitado com o texto vazio ou acima do limite, que mostra quantos caracteres
  * passaram. O foco vai para ela ao abrir e continua nela depois de enviar.
  */
-export function MessageComposer({ channelName, onSend }: MessageComposerProps) {
+export function MessageComposer({ channelName, onSend, disabled }: MessageComposerProps) {
   const [text, setText] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const canSend = canSendText(text);
+  const canSend = !disabled && canSendText(text);
   const overLimit = charactersOverLimit(text);
+  const label = channelName ? `Mensagem para #${channelName}` : "Mensagem";
 
   useEffect(() => {
-    textareaRef.current?.focus();
-  }, []);
+    if (!disabled) {
+      textareaRef.current?.focus();
+    }
+  }, [disabled]);
 
   function submit() {
     if (!canSend) {
       return;
     }
-    onSend(normalizeMessageText(text));
+    onSend?.(normalizeMessageText(text));
     setText("");
     textareaRef.current?.focus();
   }
@@ -51,8 +57,9 @@ export function MessageComposer({ channelName, onSend }: MessageComposerProps) {
           value={text}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder={`Mensagem para #${channelName}`}
-          aria-label={`Mensagem para #${channelName}`}
+          placeholder={label}
+          aria-label={label}
+          disabled={disabled}
           aria-invalid={overLimit > 0 || undefined}
           rows={1}
           className="max-h-60 min-h-10 border-0 bg-transparent focus-visible:ring-0"
