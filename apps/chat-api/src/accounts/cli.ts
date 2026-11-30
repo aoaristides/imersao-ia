@@ -1,0 +1,26 @@
+import { NestFactory } from '@nestjs/core';
+import { PeopleService } from '../people/people.service.js';
+import { AccountsCommand } from './accounts.command.js';
+import { AccountsModule } from './accounts.module.js';
+import { TtyPasswordPrompt } from './password-prompt.js';
+
+/** Entrada do comando de contas: `pnpm accounts <operação> ...`. */
+async function main(): Promise<void> {
+  const context = await NestFactory.createApplicationContext(AccountsModule, {
+    logger: ['error', 'warn'],
+  });
+  try {
+    const command = new AccountsCommand(
+      context.get(PeopleService),
+      new TtyPasswordPrompt(),
+      {
+        info: (message) => console.log(message),
+        error: (message) => console.error(message),
+      },
+    );
+    process.exitCode = await command.run(process.argv.slice(2));
+  } finally {
+    await context.close();
+  }
+}
+await main();
