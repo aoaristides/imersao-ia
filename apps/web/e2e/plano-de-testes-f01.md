@@ -32,8 +32,15 @@ dona do que é coberto; este plano é dono dos passos de cada cenário. Semente:
 | `login/sessao-desconhecida-em-entrar-mostra-o-formulario.spec.ts` | Cookie desconhecido; abrir `/entrar` | Formulário visível e cookie apagado |
 | `login/sessao-desconhecida-volta-para-entrar.spec.ts` | Cookie desconhecido; abrir `/canais/geral?aba=fixados` | URL de Entrar com o `para` e cookie apagado |
 
+## Cenários da T06 (escritos)
+
+| Arquivo | Passos | Resultado esperado |
+| --- | --- | --- |
+| `sessao/segunda-aba-ja-logada.spec.ts` | Logada numa página; abrir `/` em outra página do mesmo contexto | URL `/` e a Pessoa no shell |
+| `sessao/navegador-reaberto-continua-logado.spec.ts` | Logada; salvar o estado do navegador; abrir um contexto novo com ele e `/` | Home, sem passar por Entrar |
+| `sessao/sessao-revogada-volta-para-entrar.spec.ts` | Logada; apagar as Sessões da Pessoa no banco; navegar para `/` | Vai para Entrar |
+
 ## Cenários das próximas tarefas (a escrever)
 
-Segunda aba e reabrir o
-navegador (T06), sair e voltar pelo histórico (T06), Sessão revogada (T07), tentativas demais
+Sair e voltar pelo histórico (T07), tentativas demais
 (T08), falha ao verificar a Sessão (T09), acessibilidade da tela de erro (T09).

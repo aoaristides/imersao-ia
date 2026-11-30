@@ -1,5 +1,6 @@
 import { DomainError } from '../common/errors/domain.error.js';
 import { PeopleService } from '../people/people.service.js';
+import { SessionsService } from '../sessions/sessions.service.js';
 import type { PasswordPrompt } from './password-prompt.js';
 
 /** Saída do comando, separada do console para o teste conferir as mensagens. */
@@ -10,7 +11,13 @@ export interface CommandOutput {
 
 const MAX_PASSWORD_LENGTH = 256;
 
-const USAGE = 'Uso: pnpm accounts create <e-mail> "<nome>"';
+const USAGE = [
+  'Uso:',
+  '  pnpm accounts create <e-mail> "<nome>"',
+  '  pnpm accounts reset-password <e-mail>',
+  '  pnpm accounts revoke-sessions <e-mail>',
+  '  pnpm accounts purge-expired-sessions',
+].join('\n');
 
 /** Código de saída: 0 deu certo, 1 falhou, 2 uso incorreto. */
 export type ExitCode = 0 | 1 | 2;
@@ -22,6 +29,7 @@ export type ExitCode = 0 | 1 | 2;
 export class AccountsCommand {
   constructor(
     private readonly people: PeopleService,
+    private readonly sessions: SessionsService,
     private readonly prompt: PasswordPrompt,
     private readonly output: CommandOutput,
   ) {}
@@ -31,17 +39,23 @@ export class AccountsCommand {
     if (operation === 'create' && params.length === 2) {
       return this.create(params[0], params[1]);
     }
+    if (operation === 'reset-password' && params.length === 1) {
+      return this.resetPassword(params[0]);
+    }
+    if (operation === 'revoke-sessions' && params.length === 1) {
+      return this.revokeSessions(params[0]);
+    }
+    if (operation === 'purge-expired-sessions' && params.length === 0) {
+      return this.purgeExpiredSessions();
+    }
 
     this.output.error(USAGE);
     return 2;
   }
 
   private async create(email: string, name: string): Promise<ExitCode> {
-    const password = await this.prompt.readPassword('Senha');
-    if (password.length === 0 || password.length > MAX_PASSWORD_LENGTH) {
-      this.output.error(
-        `A senha precisa ter de 1 a ${MAX_PASSWORD_LENGTH} caracteres.`,
-      );
+    const password = await this.readValidPassword('Senha');
+    if (password === null) {
       return 1;
     }
 
@@ -56,5 +70,58 @@ export class AccountsCommand {
       }
       throw error;
     }
+  }
+
+  /**
+   * Primeiro revoga as Sessões, depois troca a senha: uma falha entre as duas escritas deixa
+   * a Pessoa sem Sessões e com a senha antiga, e nunca a senha nova com Sessões antigas.
+   */
+  private async resetPassword(email: string): Promise<ExitCode> {
+    const person = await this.people.findByEmail(email);
+    if (!person) {
+      this.output.error(`Não existe Pessoa com o e-mail ${email}.`);
+      return 1;
+    }
+    const password = await this.readValidPassword('Senha nova');
+    if (password === null) {
+      return 1;
+    }
+
+    const revoked = await this.sessions.revokeAll(person.id);
+    await this.people.changePassword(person.id, password);
+    this.output.info(
+      `Senha redefinida: ${person.email} (${revoked} Sessão(ões) revogada(s))`,
+    );
+    return 0;
+  }
+
+  private async revokeSessions(email: string): Promise<ExitCode> {
+    const person = await this.people.findByEmail(email);
+    if (!person) {
+      this.output.error(`Não existe Pessoa com o e-mail ${email}.`);
+      return 1;
+    }
+
+    const revoked = await this.sessions.revokeAll(person.id);
+    this.output.info(`Sessões revogadas: ${revoked} de ${person.email}`);
+    return 0;
+  }
+
+  private async purgeExpiredSessions(): Promise<ExitCode> {
+    const purged = await this.sessions.purgeExpired();
+    this.output.info(`Sessões vencidas apagadas: ${purged}`);
+    return 0;
+  }
+
+  /** Lê a senha do terminal. Devolve `null` (e avisa) quando o tamanho não é aceito. */
+  private async readValidPassword(label: string): Promise<string | null> {
+    const password = await this.prompt.readPassword(label);
+    if (password.length === 0 || password.length > MAX_PASSWORD_LENGTH) {
+      this.output.error(
+        `A senha precisa ter de 1 a ${MAX_PASSWORD_LENGTH} caracteres.`,
+      );
+      return null;
+    }
+    return password;
   }
 }

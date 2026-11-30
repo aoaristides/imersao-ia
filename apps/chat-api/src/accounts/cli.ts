@@ -1,6 +1,7 @@
 import { NestFactory } from '@nestjs/core';
 import { PeopleService } from '../people/people.service.js';
 import { AccountsCommand } from './accounts.command.js';
+import { SessionsService } from '../sessions/sessions.service.js';
 import { AccountsModule } from './accounts.module.js';
 import { TtyPasswordPrompt } from './password-prompt.js';
 
@@ -12,6 +13,7 @@ async function main(): Promise<void> {
   try {
     const command = new AccountsCommand(
       context.get(PeopleService),
+      context.get(SessionsService),
       new TtyPasswordPrompt(),
       {
         info: (message) => console.log(message),

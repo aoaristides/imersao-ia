@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomBytes } from 'node:crypto';
-import { Repository } from 'typeorm';
+import { LessThanOrEqual, Repository } from 'typeorm';
 import { normalizeEmail } from '../common/normalize-email.js';
 import type { Env } from '../config/env.schema.js';
 import { PasswordHasher } from '../people/password-hasher.js';
@@ -12,6 +12,9 @@ import { Session } from './session.entity.js';
 import { UnauthenticatedError } from './unauthenticated.error.js';
 
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
+
+/** Intervalo de renovação da Sessão (LLD, "Valores e configuração"): constante, sem variável de ambiente. */
+const SESSION_RENEWAL_INTERVAL_MS = DAY_IN_MS;
 
 /** A Pessoa como a Sessão a mostra ao cliente. */
 export interface SessionPerson {
@@ -73,7 +76,8 @@ export class SessionsService {
     if (!session) {
       throw new UnauthenticatedError();
     }
-    if (session.expiresAt.getTime() <= Date.now()) {
+    const now = new Date();
+    if (session.expiresAt.getTime() <= now.getTime()) {
       await this.sessions.delete({ id: session.id });
       throw new UnauthenticatedError();
     }
@@ -82,7 +86,42 @@ export class SessionsService {
     if (!person) {
       throw new UnauthenticatedError();
     }
+    await this.renewIfDue(session.id, now);
     return this.toSessionPerson(person);
+  }
+
+  /** Apaga todas as Sessões da Pessoa e devolve quantas eram. */
+  async revokeAll(personId: string): Promise<number> {
+    const result = await this.sessions.delete({ personId });
+    return result.affected ?? 0;
+  }
+
+  /** Apaga as Sessões vencidas e devolve quantas eram. */
+  async purgeExpired(): Promise<number> {
+    const result = await this.sessions.delete({
+      expiresAt: LessThanOrEqual(new Date()),
+    });
+    return result.affected ?? 0;
+  }
+
+  /**
+   * Renova a validade só quando passou o intervalo de renovação desde o último uso. O
+   * `UPDATE` é condicional: abas que verificam ao mesmo tempo geram no máximo uma escrita útil.
+   */
+  private async renewIfDue(sessionId: string, now: Date): Promise<void> {
+    const ttlDays = this.config.get('SESSION_TTL_DAYS', { infer: true });
+    await this.sessions.update(
+      {
+        id: sessionId,
+        lastUsedAt: LessThanOrEqual(
+          new Date(now.getTime() - SESSION_RENEWAL_INTERVAL_MS),
+        ),
+      },
+      {
+        expiresAt: new Date(now.getTime() + ttlDays * DAY_IN_MS),
+        lastUsedAt: now,
+      },
+    );
   }
 
   private toSessionPerson(person: SessionPerson): SessionPerson {

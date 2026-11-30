@@ -2,9 +2,10 @@ import { Module } from '@nestjs/common';
 import { AppConfigModule } from '../config/config.module.js';
 import { DatabaseModule } from '../database/database.module.js';
 import { PeopleModule } from '../people/people.module.js';
+import { SessionsModule } from '../sessions/sessions.module.js';
 
-/** Contexto do comando de contas: configuração, banco e Pessoas, sem HTTP. */
+/** Contexto do comando de contas: configuração, banco, Pessoas e Sessões, sem HTTP. */
 @Module({
-  imports: [AppConfigModule, DatabaseModule, PeopleModule],
+  imports: [AppConfigModule, DatabaseModule, PeopleModule, SessionsModule],
 })
 export class AccountsModule {}
