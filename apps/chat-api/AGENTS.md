@@ -37,6 +37,7 @@ docker compose -f compose.yaml exec chat-api <comando>
 | `pnpm migration:generate migrations/<Nome>` | Gera uma migração a partir da diferença entre as entidades e o Banco do chat |
 | `pnpm migration:run` | Roda as migrações pendentes no Banco do chat |
 | `pnpm migration:revert` | Reverte a última migração rodada |
+| `pnpm accounts create <e-mail> "<nome>"` | Comando de contas: cria a Pessoa. A senha é lida do terminal, sem eco, e nunca de argumento nem de variável; sem terminal, lê uma linha da entrada padrão. Recusa um e-mail que já existe. As outras operações (`reset-password`, `revoke-sessions`, `purge-expired-sessions`) entram nas tarefas da F01 que as usam |
 
 O `pnpm lint` roda com `--fix`: corrige o que dá e aponta o resto. O `pnpm format` reescreve os arquivos com o Prettier.
 

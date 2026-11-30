@@ -5,6 +5,10 @@ export const envSchema = z.object({
   DATABASE_URL: z
     .string()
     .regex(/^postgres(ql)?:\/\//, 'deve ser uma URL postgres://'),
+  // Nome do cookie de sessão que o BFF repassa: o mesmo valor da web (LLD, "Interfaces").
+  SESSION_COOKIE_NAME: z.string().min(1),
+  // Duração da Sessão, em dias sem uso (LLD, "Valores e configuração").
+  SESSION_TTL_DAYS: z.coerce.number().int().min(1).default(30),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
 });
 
