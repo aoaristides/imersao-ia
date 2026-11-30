@@ -1,6 +1,6 @@
+import { TransactionHost } from '@nestjs-cls/transactional';
+import type { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { Inject, Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
 import { normalizeEmail } from '../common/normalize-email.js';
 import { EmailAlreadyRegisteredError } from './email-already-registered.error.js';
 import { PasswordHasher } from './password-hasher.js';
@@ -16,9 +16,15 @@ export interface CreatePersonInput {
 @Injectable()
 export class PeopleService {
   constructor(
-    @InjectRepository(Person) private readonly people: Repository<Person>,
+    @Inject(TransactionHost)
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
     @Inject(PasswordHasher) private readonly passwords: PasswordHasher,
   ) {}
+
+  /** Repository da Pessoa na transação em curso, ou na conexão comum quando não há. */
+  private get people() {
+    return this.txHost.tx.getRepository(Person);
+  }
 
   async create(input: CreatePersonInput): Promise<Person> {
     const email = normalizeEmail(input.email);

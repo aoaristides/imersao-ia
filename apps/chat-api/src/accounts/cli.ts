@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import { ClsService } from 'nestjs-cls';
 import { PeopleService } from '../people/people.service.js';
 import { AccountsCommand } from './accounts.command.js';
 import { SessionsService } from '../sessions/sessions.service.js';
@@ -20,7 +21,10 @@ async function main(): Promise<void> {
         error: (message) => console.error(message),
       },
     );
-    process.exitCode = await command.run(process.argv.slice(2));
+    // Fora do HTTP não há middleware: o comando roda dentro de um contexto do CLS.
+    process.exitCode = await context
+      .get(ClsService)
+      .run(() => command.run(process.argv.slice(2)));
   } finally {
     await context.close();
   }

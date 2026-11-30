@@ -22,6 +22,7 @@ docker compose -f compose.yaml exec web <comando>
 | `pnpm dev --hostname 0.0.0.0` | Sobe o servidor de desenvolvimento (`http://localhost:3000`) |
 | `pnpm lint` | ESLint com as regras do `eslint-config-next` |
 | `pnpm exec tsc --noEmit` | Checagem de tipos |
+| `pnpm test` | Testes de unidade das funções puras (Vitest, `src/**/*.test.ts`) |
 | `pnpm build` | Compila a aplicação para produção |
 
 Os testes de ponta a ponta rodam no contêiner `e2e` (que sobe pelo `profile`, como em "Execução no Docker" do `AGENTS.md` da raiz), com o ambiente de pé e a web rodando:
@@ -37,8 +38,9 @@ Para escrever e corrigir testes de ponta a ponta, use a skill `playwright-cli`.
 
 1. `pnpm lint`
 2. `pnpm exec tsc --noEmit`
-3. `pnpm build`
-4. `docker compose -f compose.yaml exec e2e npm run test:e2e`, no contêiner `e2e`
+3. `pnpm test`
+4. `pnpm build`
+5. `docker compose -f compose.yaml exec e2e npm run test:e2e`, no contêiner `e2e`
 
 ## Server Components
 
