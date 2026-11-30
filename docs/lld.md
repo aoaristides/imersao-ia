@@ -516,6 +516,9 @@ de implementação", seção "Segurança".
   gravação com a linha da Pessoa travada (`FOR SHARE`). Assim, um login com a senha antiga que
   corre com a redefinição espera por ela e não grava Sessão; ele recebe `invalid_credentials` e
   conta como falha no limite.
+- Se o navegador ainda mandava o cookie de outra Sessão, o BFF a encerra depois do login
+  confirmado, por `DELETE /v1/sessions/current` com o token anterior. É de melhor esforço: uma
+  falha não muda o resultado do login, e a Sessão anterior fica até vencer ou ser revogada.
 
 **Verificar**
 

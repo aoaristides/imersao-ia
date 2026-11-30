@@ -1,8 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { login } from "@/app/services/chat-api";
-import { setSessionCookie } from "@/app/services/session-cookie";
+import { login, logout } from "@/app/services/chat-api";
+import { getSessionToken, setSessionCookie } from "@/app/services/session-cookie";
 import { safeReturnPath } from "@/app/utils/return-path";
 import { type LoginFieldErrors, validateLogin } from "@/app/utils/login-validation";
 
@@ -24,8 +24,14 @@ export async function loginAction(_previous: LoginState, formData: FormData): Pr
     return { status: "invalid_input", email, fieldErrors };
   }
 
+  const previousToken = await getSessionToken();
   const result = await login(email, password);
   if (result.status === "ok") {
+    // Encerra a Sessão do cookie anterior, de melhor esforço: o resultado não muda o login
+    // (LLD, "Sessão e login", "Entrar").
+    if (previousToken && previousToken !== result.token) {
+      await logout(previousToken);
+    }
     await setSessionCookie(result.token);
     redirect(safeReturnPath(String(formData.get("para") ?? "")));
   }
