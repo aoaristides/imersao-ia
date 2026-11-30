@@ -5,6 +5,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { ConversationsService } from '../conversations/conversations.service.js';
 import { PeopleService } from '../people/people.service.js';
 import { LessThan } from 'typeorm';
+import { ClientIdInOtherConversationError } from './client-id-in-other-conversation.error.js';
 import { Message } from './message.entity.js';
 import { DEFAULT_PAGE_SIZE } from './page-size.js';
 import { toMessageResponse, type MessageResponse } from './message.response.js';
@@ -69,7 +70,8 @@ export class MessagesService {
   /**
    * Grava a Mensagem da Pessoa na Conversa. O mesmo `client_id` do mesmo autor devolve a Mensagem
    * já gravada, sem gravar outra (o texto do reenvio é ignorado): a inserção ignora o conflito na
-   * unicidade (`author_id`, `client_id`), e dois envios simultâneos gravam uma linha só.
+   * unicidade (`author_id`, `client_id`), e dois envios simultâneos gravam uma linha só. O mesmo
+   * `client_id` em outra Conversa é recusado, sem gravar (LLD, "Concorrência e idempotência").
    */
   async send(
     conversationId: string,
@@ -94,6 +96,9 @@ export class MessagesService {
       .execute();
 
     const message = await this.findStored(author.id, input.clientId);
+    if (message.conversationId !== conversationId) {
+      throw new ClientIdInOtherConversationError();
+    }
     return toMessageResponse(message, author);
   }
 

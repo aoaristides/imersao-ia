@@ -215,7 +215,8 @@ novas tentativas e idempotência").
 - **Envio de mensagem:** unicidade em (autor, identificador gerado no cliente). A inserção tolera
   o conflito: se o identificador já existe, a API devolve a mensagem já gravada, com o mesmo
   status de sucesso, e não gera de novo menções, notificações nem eventos, nem avança a Última
-  leitura.
+  leitura. Se a mensagem já gravada com aquele identificador é de outra Conversa, a API responde
+  `validation_failed` e não grava nada: o reenvio vale só na mesma Conversa.
 - **Participação em Canal público:** criar um Canal público inclui todas as Pessoas, e criar uma
   conta inclui a Pessoa em todos os Canais públicos. As duas transações começam tomando a mesma
   trava transacional do Postgres (`pg_advisory_xact_lock`, chave fixa), para uma conta e um Canal
@@ -808,7 +809,9 @@ telas logadas, que corrigem o cookie (spec da F09, seção "Cliente", "Tema").
   Pessoa); apagado ao sair e quando a Sessão vence.
 - **Fuso:** o fuso IANA do navegador. O servidor formata horas e datas com ele e, sem o cookie, usa
   o `fuso padrão`. Se o fuso gravado difere do navegador, o cliente regrava o cookie e renderiza a
-  rota de novo. É também o fuso de quem pediu que o BFF leva ao agente (HLD 6.3). O cliente
+  rota de novo. Se o cookie já tem o fuso do navegador e o servidor renderizou outro, porque não
+  aceitou aquele fuso, o cliente não regrava nem renderiza de novo: sem isso, a rota renderizaria
+  sem parar. É também o fuso de quem pediu que o BFF leva ao agente (HLD 6.3). O cliente
   também grava o fuso na Pessoa quando ele difere do da Sessão, uma vez por carga, para a hora
   local do Perfil (spec da F05, seção "Cliente", "Fuso").
 
