@@ -1,6 +1,6 @@
 # 11: Limite de tentativas sem corrida
 
-**Status:** em andamento
+**Status:** concluída
 
 **O que construir:** o limite de tentativas de login passa a valer também com tentativas
 simultâneas. Hoje a conferência do bloqueio, a verificação da senha e a contagem da falha são
@@ -18,12 +18,12 @@ um bloqueio em vigor. Referências:
 
 **Bloqueada por:** 10 (Caminho de volta sem caractere de controle)
 
-- [ ] **CA1** · 10 tentativas simultâneas com senha errada para o mesmo e-mail verificam a senha
+- [x] **CA1** · 10 tentativas simultâneas com senha errada para o mesmo e-mail verificam a senha
   no máximo 5 vezes (5 respostas 401 e 5 respostas 429), e depois delas a senha certa recebe 429.
-- [ ] **CA2** · Um login certo não apaga um bloqueio em vigor: se o bloqueio entrou enquanto a
+- [x] **CA2** · Um login certo não apaga um bloqueio em vigor: se o bloqueio entrou enquanto a
   senha era verificada, a resposta é `too_many_login_attempts` e o bloqueio continua.
-- [ ] **CA3** · Os testes existentes do limite continuam passando, inclusive a senha certa depois
+- [x] **CA3** · Os testes existentes do limite continuam passando, inclusive a senha certa depois
   de 4 falhas, que entra, e a senha certa depois de vencido o bloqueio, que entra.
-- [ ] **CA4** · O LLD, "Limite de tentativas", registra a contagem antes da verificação, a recusa
+- [x] **CA4** · O LLD, "Limite de tentativas", registra a contagem antes da verificação, a recusa
   da tentativa acima do limite e o acerto que não apaga bloqueio.
-- [ ] **CA5** · A verificação completa da API passa no contêiner.
+- [x] **CA5** · A verificação completa da API passa no contêiner.

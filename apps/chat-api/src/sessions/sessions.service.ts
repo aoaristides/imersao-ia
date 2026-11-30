@@ -54,19 +54,20 @@ export class SessionsService {
 
   async login(email: string, password: string): Promise<LoginResult> {
     const normalizedEmail = normalizeEmail(email);
-    await this.loginAttempts.assertNotBlocked(normalizedEmail);
+    // Conta antes de verificar: tentativas simultâneas não verificam mais senhas que o limite.
+    const attempt = await this.loginAttempts.reserve(normalizedEmail);
 
     const person = await this.people.findByEmail(normalizedEmail);
     if (!person) {
       await this.passwords.verifyAgainstDummy(password);
-      await this.loginAttempts.recordFailure(normalizedEmail);
+      await this.loginAttempts.recordFailure(normalizedEmail, attempt);
       throw new InvalidCredentialsError();
     }
     if (!(await this.passwords.verify(person.passwordHash, password))) {
-      await this.loginAttempts.recordFailure(normalizedEmail);
+      await this.loginAttempts.recordFailure(normalizedEmail, attempt);
       throw new InvalidCredentialsError();
     }
-    await this.loginAttempts.clear(normalizedEmail);
+    await this.loginAttempts.confirmSuccess(normalizedEmail);
 
     const token = randomBytes(32).toString('base64url');
     const now = new Date();
