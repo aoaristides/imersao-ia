@@ -37,11 +37,13 @@ docker compose -f compose.yaml exec chat-api <comando>
 | `pnpm migration:generate migrations/<Nome>` | Gera uma migração a partir da diferença entre as entidades e o Banco do chat |
 | `pnpm migration:run` | Roda as migrações pendentes no Banco do chat |
 | `pnpm migration:revert` | Reverte a última migração rodada |
-| `pnpm accounts create <e-mail> "<nome>"` | Comando de contas: cria a Pessoa. A senha é lida do terminal, sem eco, e nunca de argumento nem de variável; sem terminal, lê uma linha da entrada padrão. Recusa um e-mail que já existe |
+| `pnpm accounts create <e-mail> "<nome>"` | Comando de contas: cria a Pessoa. A conta entra em todos os Canais públicos, na mesma transação da criação (some a Pessoa se a participação falha). A senha é lida do terminal, sem eco, e nunca de argumento nem de variável; sem terminal, lê uma linha da entrada padrão. Recusa um e-mail que já existe |
 | `pnpm accounts reset-password <e-mail>` | Lê a senha nova do terminal, troca o hash e revoga todas as Sessões da Pessoa |
 | `pnpm accounts revoke-sessions <e-mail>` | Apaga todas as Sessões da Pessoa |
 | `pnpm accounts purge-expired-sessions` | Apaga as Sessões vencidas |
 | `pnpm channels create <nome> ["<tópico>"]` | Comando de canais: cria o Canal público com o nome (de 1 a 80 caracteres, em minúsculas, só letras, dígitos, `-` e `_`) e o Tópico opcional, e inclui todas as Pessoas como Membros. Recusa nome repetido ou inválido |
+| `pnpm channels set-topic <nome> "<tópico>"` | Troca o Tópico do Canal público, pela mesma regra do `create`; o Tópico vazio (`""`) apaga o Tópico. Recusa nome que não existe (`Canal não encontrado: <nome>.`) e Tópico inválido |
+| `pnpm channels list` | Lista os Canais públicos em ordem alfabética, uma linha por Canal: `#nome (N Membros) Tópico` |
 
 O `pnpm lint` roda com `--fix`: corrige o que dá e aponta o resto. O `pnpm format` reescreve os arquivos com o Prettier.
 

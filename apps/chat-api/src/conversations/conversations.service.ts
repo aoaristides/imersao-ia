@@ -3,8 +3,10 @@ import type { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adap
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUIDv7 } from 'node:crypto';
 import { isUUID } from 'class-validator';
-import { PeopleService } from '../people/people.service.js';
+import { PeopleService, type CreatePersonInput } from '../people/people.service.js';
+import type { Person } from '../people/person.entity.js';
 import { parseChannelName, parseTopic } from './channel-name.js';
+import { ChannelNotFoundError } from './channel-not-found.error.js';
 import { ConversationMember } from './conversation-member.entity.js';
 import { ConversationNotFoundError } from './conversation-not-found.error.js';
 import { Conversation } from './conversation.entity.js';
@@ -16,6 +18,13 @@ const MEMBERS_PER_INSERT = 1000;
 /** Um Canal criado e quantas Pessoas entraram nele. */
 export interface CreatedChannel {
   conversation: Conversation;
+  memberCount: number;
+}
+
+/** Um Canal público na listagem do comando de canais. */
+export interface ListedChannel {
+  name: string;
+  topic: string | null;
   memberCount: number;
 }
 
@@ -104,21 +113,102 @@ export class ConversationsService {
     );
 
     const personIds = await this.people.listIds();
-    const members = this.txHost.tx.getRepository(ConversationMember);
-    for (let start = 0; start < personIds.length; start += MEMBERS_PER_INSERT) {
-      await members
+    await this.insertMembers(
+      personIds.map((personId) => ({ conversationId: conversation.id, personId })),
+    );
+    return { conversation, memberCount: personIds.length };
+  }
+
+  /**
+   * Cria a conta e inclui a Pessoa em todos os Canais públicos, numa transação que começa tomando a
+   * mesma trava de participação do `createPublicChannel`: uma conta e um Canal criados ao mesmo
+   * tempo não deixam a Pessoa fora do Canal. Falhar na participação desfaz a criação da Pessoa.
+   */
+  @Transactional()
+  async createPersonInPublicChannels(input: CreatePersonInput): Promise<Person> {
+    await takePublicMembershipLock(this.txHost.tx);
+    const person = await this.people.create(input);
+    await this.joinPublicChannels(person.id);
+    return person;
+  }
+
+  /** Grava a participação da Pessoa em todos os Canais públicos; tolera a que já existe. */
+  async joinPublicChannels(personId: string): Promise<void> {
+    const channels = await this.txHost.tx.getRepository(Conversation).find({
+      select: { id: true },
+      where: { kind: 'public_channel' },
+    });
+    await this.insertMembers(
+      channels.map((channel) => ({ conversationId: channel.id, personId })),
+    );
+  }
+
+  /**
+   * Troca o Tópico do Canal público de nome `rawName`, pela mesma regra do `create`; o Tópico vazio
+   * apaga o Tópico. Nome que não existe é recusado.
+   */
+  @Transactional()
+  async setPublicChannelTopic(
+    rawName: string,
+    rawTopic: string,
+  ): Promise<Conversation> {
+    const name = rawName.normalize('NFC');
+    const topic = parseTopic(rawTopic);
+    if (!topic.valid) {
+      throw new InvalidChannelError(topic.reason);
+    }
+    const conversations = this.txHost.tx.getRepository(Conversation);
+    const conversation = await conversations.findOneBy({
+      kind: 'public_channel',
+      name,
+    });
+    if (!conversation) {
+      throw new ChannelNotFoundError(name);
+    }
+    conversation.topic = topic.value;
+    return conversations.save(conversation);
+  }
+
+  /** Os Canais públicos em ordem alfabética, com o Tópico e o número de Membros. */
+  async listPublicChannels(): Promise<ListedChannel[]> {
+    const rows = await this.txHost.tx
+      .getRepository(Conversation)
+      .createQueryBuilder('conversation')
+      .leftJoin(
+        ConversationMember,
+        'member',
+        'member.conversation_id = conversation.id',
+      )
+      .select('conversation.name', 'name')
+      .addSelect('conversation.topic', 'topic')
+      .addSelect('count(member.id)', 'member_count')
+      .where("conversation.kind = 'public_channel'")
+      .groupBy('conversation.id')
+      .orderBy('conversation.name', 'ASC')
+      .getRawMany<{ name: string; topic: string | null; member_count: string }>();
+    return rows.map((row) => ({
+      name: row.name,
+      topic: row.topic,
+      memberCount: Number(row.member_count),
+    }));
+  }
+
+  /** Insere as participações em lotes, tolerando as que já existem. */
+  private async insertMembers(
+    members: { conversationId: string; personId: string }[],
+  ): Promise<void> {
+    const repository = this.txHost.tx.getRepository(ConversationMember);
+    for (let start = 0; start < members.length; start += MEMBERS_PER_INSERT) {
+      await repository
         .createQueryBuilder()
         .insert()
         .values(
-          personIds.slice(start, start + MEMBERS_PER_INSERT).map((personId) => ({
-            id: randomUUIDv7(),
-            conversationId: conversation.id,
-            personId,
-          })),
+          members
+            .slice(start, start + MEMBERS_PER_INSERT)
+            .map((member) => ({ id: randomUUIDv7(), ...member })),
         )
         .orIgnore()
         .execute();
     }
-    return { conversation, memberCount: personIds.length };
   }
 }

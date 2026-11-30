@@ -1,8 +1,13 @@
 import { Test, type TestingModule } from '@nestjs/testing';
 import { verify } from '@node-rs/argon2';
 import { randomBytes } from 'node:crypto';
+import { ClsService } from 'nestjs-cls';
 import { DataSource } from 'typeorm';
+import { vi } from 'vitest';
+import { uniqueChannelName } from '../../test/support/unique-channel-name.js';
 import { uniqueEmail } from '../../test/support/unique-email.js';
+import { ConversationsService } from '../conversations/conversations.service.js';
+import { PUBLIC_MEMBERSHIP_LOCK_KEY } from '../conversations/public-membership-lock.js';
 import { PeopleService } from '../people/people.service.js';
 import { SessionsService } from '../sessions/sessions.service.js';
 import { AccountsCommand, type CommandOutput } from './accounts.command.js';
@@ -33,6 +38,7 @@ describe('AccountsCommand', () => {
     };
     command = new AccountsCommand(
       moduleRef.get(PeopleService),
+      moduleRef.get(ConversationsService),
       moduleRef.get(SessionsService),
       prompt,
       output,
@@ -78,6 +84,92 @@ describe('AccountsCommand', () => {
     expect(code).toBe(1);
     expect(messages.join(' ')).toContain('Já existe');
     expect(await findPeople(email)).toHaveLength(1);
+  });
+
+  describe('create e a participação nos Canais públicos', () => {
+    function runInCls<T>(run: () => Promise<T>): Promise<T> {
+      return moduleRef.get(ClsService).run(run);
+    }
+
+    function channelsOf(email: string): Promise<{ name: string }[]> {
+      return moduleRef.get(DataSource).query(
+        `SELECT c.name FROM conversation_members m
+           JOIN conversations c ON c.id = m.conversation_id
+           JOIN people p ON p.id = m.person_id
+          WHERE p.email = $1 AND c.kind = 'public_channel'`,
+        [email],
+      );
+    }
+
+    async function createChannels(count: number): Promise<string[]> {
+      const names = Array.from({ length: count }, () => uniqueChannelName());
+      for (const name of names) {
+        await runInCls(() =>
+          moduleRef.get(ConversationsService).createPublicChannel(name),
+        );
+      }
+      return names;
+    }
+
+    it('a conta nova é Membro de todos os Canais públicos que existiam antes dela', async () => {
+      const names = await createChannels(2);
+      const email = uniqueEmail();
+
+      const code = await runInCls(() =>
+        command.run(['create', email, 'Ana Souza']),
+      );
+
+      const total = await moduleRef
+        .get(DataSource)
+        .query<
+          { total: string }[]
+        >("SELECT count(*) AS total FROM conversations WHERE kind = 'public_channel'");
+      const joined = (await channelsOf(email)).map((row) => row.name);
+      expect(code).toBe(0);
+      expect(joined).toEqual(expect.arrayContaining(names));
+      expect(joined).toHaveLength(Number(total[0].total));
+    });
+
+    it('uma falha ao gravar a participação desfaz a criação da Pessoa', async () => {
+      await createChannels(1);
+      const email = uniqueEmail();
+      const failure = vi
+        .spyOn(moduleRef.get(ConversationsService), 'joinPublicChannels')
+        .mockRejectedValueOnce(new Error('falha ao gravar a participação'));
+
+      await expect(
+        runInCls(() => command.run(['create', email, 'Ana Souza'])),
+      ).rejects.toThrow('falha ao gravar a participação');
+
+      failure.mockRestore();
+      expect(await findPeople(email)).toHaveLength(0);
+    });
+
+    it('espera a trava de participação tomada por outra transação ser solta', async () => {
+      const email = uniqueEmail();
+      const holder = moduleRef.get(DataSource).createQueryRunner();
+      await holder.connect();
+      await holder.startTransaction();
+      await holder.query('SELECT pg_advisory_xact_lock($1)', [
+        PUBLIC_MEMBERSHIP_LOCK_KEY,
+      ]);
+      let isFinished = false;
+
+      const creation = runInCls(() =>
+        command.run(['create', email, 'Ana Souza']),
+      ).finally(() => {
+        isFinished = true;
+      });
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      const waitedForLock =
+        !isFinished && (await findPeople(email)).length === 0;
+      await holder.rollbackTransaction();
+      await holder.release();
+
+      expect(waitedForLock).toBe(true);
+      expect(await creation).toBe(0);
+      expect(await findPeople(email)).toHaveLength(1);
+    });
   });
 
   describe('operações de Sessão e senha', () => {
