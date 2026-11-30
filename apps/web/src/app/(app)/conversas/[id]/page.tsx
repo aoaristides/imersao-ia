@@ -3,6 +3,7 @@ import { ConversationHeader } from "@/app/components/conversation/conversation-h
 import { ConversationPanel } from "@/app/components/conversation/conversation-panel";
 import { getConversation, listLatestMessages } from "@/app/services/chat-api";
 import { getSessionToken } from "@/app/services/session-cookie";
+import { getTimeZone } from "@/app/services/time-zone-cookie";
 import { sessionExpiredPathFor } from "@/app/utils/return-path";
 
 /**
@@ -41,6 +42,8 @@ export default async function ConversationPage({ params }: PageProps<"/conversas
         channelName={channelName}
         topic={conversation.conversation.topic}
         firstPage={history.page}
+        timeZone={await getTimeZone()}
+        renderedAt={new Date().toISOString()}
       />
     </>
   );

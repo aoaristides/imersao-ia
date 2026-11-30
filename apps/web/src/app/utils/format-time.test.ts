@@ -10,3 +10,10 @@ describe("formatTime", () => {
     expect(formatTime("2026-11-09T17:10:00.000Z", "UTC")).toBe("17:10");
   });
 });
+
+describe("formatTime em outros fusos", () => {
+  it("passa para o dia seguinte sem mudar o formato de 24 h", () => {
+    expect(formatTime("2026-11-09T17:10:00.000Z", "Asia/Tokyo")).toBe("02:10");
+    expect(formatTime("2026-11-09T03:05:00.000Z", "America/Sao_Paulo")).toBe("00:05");
+  });
+});

@@ -33,3 +33,11 @@ A Home vazia segue provada por `login/entrar-ate-a-home.spec.ts`, da F01.
 | `conversa/falha-ao-carregar-anteriores.spec.ts` | Abortar a rota do BFF; rolar ao topo; liberar a rota e clicar no link | As 50 Mensagens ficam e o link volta; o clique carrega as anteriores |
 | `conversa/canal-sem-mensagens.spec.ts` | Abrir um Canal sem Mensagens | Só "Este é o começo do canal #nome", com o Tópico |
 | `conversa/anteriores-com-sessao-revogada.spec.ts` | Apagar as Sessões; rolar ao topo | Vai a Entrar com o `?para=` da Conversa |
+
+## Cenários da T04 (escritos)
+
+| Arquivo | Passos | Resultado esperado |
+| --- | --- | --- |
+| `conversa/mensagens-agrupadas-por-dia.spec.ts` | Canal com uma Mensagem de ontem e três de hoje (duas do mesmo autor com 2 minutos de diferença); abrir. Outro Canal com duas do mesmo autor a 6 minutos | Divisores "Ontem" e "Hoje"; a segunda do autor é compacta (sem nome nem avatar, com a hora na calha); a de outra Pessoa é completa; depois do intervalo, a Mensagem é completa |
+| `conversa/links-e-texto-puro.spec.ts` | Mensagens com um `https://`, com marcação HTML e com `javascript:`/`www.`; clicar no link | O link abre em outra aba, com `target="_blank"` e `rel="noopener noreferrer"`, sem o ponto final; a marcação aparece como texto; os outros esquemas ficam texto |
+| `conversa/hora-no-fuso-do-navegador.spec.ts` | Navegador em `Asia/Tokyo`; Mensagem às 17:10 UTC; abrir | Cookie `fc_tz` gravado; hora 02:10 e divisor com o dia do fuso; sem aviso de hidratação |

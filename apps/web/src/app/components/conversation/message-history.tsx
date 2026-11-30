@@ -5,6 +5,8 @@ import { ConversationIntro } from "@/app/components/conversation/conversation-in
 import { MessageItem } from "@/app/components/message/message-item";
 import { Spinner } from "@/app/components/ui/spinner";
 import type { Message } from "@/app/services/chat-api";
+import { dayKey, dayLabel } from "@/app/utils/day-label";
+import { isCompact } from "@/app/utils/message-grouping";
 
 /** Distância do topo, em px, a partir da qual a página anterior é pedida. */
 const LOAD_MARGIN_PX = 300;
@@ -13,6 +15,10 @@ type MessageHistoryProps = {
   channelName: string;
   topic: string | null;
   messages: Message[];
+  /** Fuso em que as horas e os dias saem: o mesmo no servidor e no cliente. */
+  timeZone: string;
+  /** Instante da renderização no servidor, contra o qual "Hoje" e "Ontem" são calculados. */
+  renderedAt: string;
   hasOlder: boolean;
   isLoadingOlder: boolean;
   /** A última carga das anteriores falhou: o link volta a aparecer para tentar de novo. */
@@ -30,6 +36,8 @@ export function MessageHistory({
   channelName,
   topic,
   messages,
+  timeZone,
+  renderedAt,
   hasOlder,
   isLoadingOlder,
   olderError,
@@ -37,15 +45,26 @@ export function MessageHistory({
 }: MessageHistoryProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
-  /** Altura abaixo do topo da tela antes de pedir a página: devolve a rolagem depois dela. */
-  const anchorRef = useRef<number | null>(null);
+  /**
+   * A Mensagem de referência e a distância dela ao topo da área, medidas antes de pedir a página:
+   * devolvem a rolagem depois dela. É a segunda da lista, porque a primeira pode mudar de forma
+   * (perde o divisor do dia ou vira compacta) ao ganhar Mensagens acima.
+   */
+  const anchorRef = useRef<{ id: string; offset: number } | null>(null);
   const firstMessageId = messages.at(0)?.id;
   const lastMessageId = messages.at(-1)?.id;
 
+  function offsetOf(scroll: HTMLElement, id: string): number | null {
+    const item = scroll.querySelector(`[data-message-id="${id}"]`);
+    return item ? item.getBoundingClientRect().top - scroll.getBoundingClientRect().top : null;
+  }
+
   function loadOlder() {
     const scroll = scrollRef.current;
-    if (scroll) {
-      anchorRef.current = scroll.scrollHeight - scroll.scrollTop;
+    const reference = messages.at(1) ?? messages.at(0);
+    if (scroll && reference) {
+      const offset = offsetOf(scroll, reference.id);
+      anchorRef.current = offset === null ? null : { id: reference.id, offset };
     }
     onLoadOlder();
   }
@@ -57,9 +76,13 @@ export function MessageHistory({
   // As anteriores entraram acima: devolve a rolagem à mesma Mensagem, medindo a altura.
   useLayoutEffect(() => {
     const scroll = scrollRef.current;
-    if (scroll && anchorRef.current !== null) {
-      scroll.scrollTop = scroll.scrollHeight - anchorRef.current;
-      anchorRef.current = null;
+    const anchor = anchorRef.current;
+    if (scroll && anchor) {
+      const offset = offsetOf(scroll, anchor.id);
+      if (offset !== null) {
+        scroll.scrollTop += offset - anchor.offset;
+        anchorRef.current = null;
+      }
     }
   }, [firstMessageId]);
 
@@ -123,9 +146,20 @@ export function MessageHistory({
           <ConversationIntro channelName={channelName} topic={topic} />
         )}
         <ol aria-label={`Mensagens de #${channelName}`}>
-          {messages.map((message) => (
-            <MessageItem key={message.id} message={message} />
-          ))}
+          {messages.map((message, index) => {
+            const previous = messages[index - 1];
+            const isNewDay =
+              !previous || dayKey(previous.createdAt, timeZone) !== dayKey(message.createdAt, timeZone);
+            return (
+              <MessageItem
+                key={message.id}
+                message={message}
+                timeZone={timeZone}
+                compact={isCompact(previous, message, timeZone)}
+                dayLabel={isNewDay ? dayLabel(message.createdAt, renderedAt, timeZone) : undefined}
+              />
+            );
+          })}
         </ol>
       </div>
     </div>
