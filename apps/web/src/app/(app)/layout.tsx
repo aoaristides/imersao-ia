@@ -1,5 +1,8 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { AppLoading } from "@/app/components/session/app-loading";
+import { SessionError } from "@/app/components/session/session-error";
 import { BfcacheReload } from "@/app/components/bfcache-reload";
 import { Rail } from "@/app/components/workspace-nav/rail";
 import { Sidebar } from "@/app/components/workspace-nav/sidebar";
@@ -7,11 +10,16 @@ import { getCurrentPerson } from "@/app/services/chat-api";
 import { getSessionToken } from "@/app/services/session-cookie";
 import { REQUESTED_PATH_HEADER, sessionExpiredPathFor } from "@/app/utils/return-path";
 
-/** Layout das telas logadas: verifica a Sessão na API a cada renderização. */
-export default async function AppLayout({ children }: LayoutProps<"/">) {
+/**
+ * Verifica a Sessão na API a cada renderização. Sem Sessão válida, vai pela rota que apaga o
+ * cookie; se a API falha (rede, 5xx ou tempo esgotado), mostra o erro, sem apagar o cookie.
+ */
+async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
   const token = await getSessionToken();
-  // Sem Sessão válida (ou, nesta tarefa, sem conseguir verificar), vai pela rota que apaga o cookie.
   const result = token ? await getCurrentPerson(token) : null;
+  if (result?.status === "failure") {
+    return <SessionError />;
+  }
   if (result?.status !== "ok") {
     redirect(sessionExpiredPathFor((await headers()).get(REQUESTED_PATH_HEADER)));
   }
@@ -23,5 +31,14 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <Sidebar />
       <main className="flex min-w-0 flex-1 items-center justify-center bg-surface">{children}</main>
     </div>
+  );
+}
+
+/** Layout das telas logadas: "Carregando o app" enquanto a Sessão é conferida. */
+export default function AppLayout({ children }: LayoutProps<"/">) {
+  return (
+    <Suspense fallback={<AppLoading />}>
+      <AuthenticatedShell>{children}</AuthenticatedShell>
+    </Suspense>
   );
 }
