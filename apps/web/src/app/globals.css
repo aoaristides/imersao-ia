@@ -235,7 +235,10 @@ body {
   }
 }
 
-:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+/* Na camada base, para o `focus-visible:outline-none` dos campos vencer o contorno global. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
 }
