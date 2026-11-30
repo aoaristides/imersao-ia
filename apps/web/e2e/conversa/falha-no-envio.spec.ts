@@ -27,6 +27,8 @@ test("a falha mostra o aviso, e Tentar de novo grava uma Mensagem só", async ({
   await items.first().getByRole("button", { name: "Tentar de novo" }).click();
 
   await expect(items.first()).not.toContainText("Não foi possível enviar.");
+  // Só recarrega depois de gravada: recarregar com o envio no ar o cancelaria.
+  await expect(items.first()).not.toContainText("Enviando…");
   await expect(items).toHaveCount(1);
   await page.reload();
   await expect(items).toHaveCount(1);
