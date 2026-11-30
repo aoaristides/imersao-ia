@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { login } from "@/app/services/chat-api";
 import { setSessionCookie } from "@/app/services/session-cookie";
+import { safeReturnPath } from "@/app/utils/return-path";
 import { type LoginFieldErrors, validateLogin } from "@/app/utils/login-validation";
 
 export type LoginState =
@@ -25,7 +26,7 @@ export async function loginAction(_previous: LoginState, formData: FormData): Pr
   const result = await login(email, password);
   if (result.status === "ok") {
     await setSessionCookie(result.token);
-    redirect("/");
+    redirect(safeReturnPath(String(formData.get("para") ?? "")));
   }
   return { status: result.status, email };
 }

@@ -22,8 +22,18 @@ dona do que é coberto; este plano é dono dos passos de cada cenário. Semente:
 | `login/entrar-pelo-teclado.spec.ts` | Digitar o e-mail, Tab, a senha, Tab (botão), Shift+Tab, Enter | Chega à Home |
 | `acessibilidade/entrar-e-home-sem-violacoes.spec.ts` | axe em Entrar, Entrar com erro de validação e Home | Sem violações |
 
+## Cenários da T05 (escritos)
+
+| Arquivo | Passos | Resultado esperado |
+| --- | --- | --- |
+| `login/entrar-por-link-profundo.spec.ts` | Sem cookie, abrir `/canais/geral?aba=fixados`; entrar | URL `/entrar?para=%2Fcanais%2Fgeral%3Faba%3Dfixados`; depois de entrar, a URL é `/canais/geral?aba=fixados` |
+| `login/para-externo-cai-na-home.spec.ts` | Abrir `/entrar?para=` com `//outro-site`, `https://outro-site` e `/\outro-site`; entrar | Cai na Home |
+| `login/logada-em-entrar-vai-para-a-home.spec.ts` | Logada, abrir `/entrar` | URL `/` |
+| `login/sessao-desconhecida-em-entrar-mostra-o-formulario.spec.ts` | Cookie desconhecido; abrir `/entrar` | Formulário visível e cookie apagado |
+| `login/sessao-desconhecida-volta-para-entrar.spec.ts` | Cookie desconhecido; abrir `/canais/geral?aba=fixados` | URL de Entrar com o `para` e cookie apagado |
+
 ## Cenários das próximas tarefas (a escrever)
 
-`?para=` e quem logado abre `/entrar` (T05), segunda aba e reabrir o
+Segunda aba e reabrir o
 navegador (T05), sair e voltar pelo histórico (T06), Sessão revogada (T07), tentativas demais
 (T08), falha ao verificar a Sessão (T09), teclado e acessibilidade com axe (T04 e T09).

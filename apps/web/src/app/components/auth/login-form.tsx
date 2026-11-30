@@ -13,7 +13,7 @@ const INVALID_CREDENTIALS_MESSAGE = "E-mail ou senha incorretos. Confira os dado
 const FAILURE_MESSAGE = "Não foi possível entrar agora. Confira sua conexão e tente de novo.";
 
 /** Formulário de "Entrar": valida no envio, no cliente e (de novo) no Server Action. */
-export function LoginForm() {
+export function LoginForm({ returnPath }: { returnPath: string }) {
   const [state, formAction, isPending] = useActionState(loginAction, INITIAL_STATE);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -69,6 +69,7 @@ export function LoginForm() {
 
   return (
     <form action={formAction} onSubmit={handleSubmit} noValidate className="mt-6 flex flex-col gap-4">
+      <input type="hidden" name="para" value={returnPath} />
       <Field id="email" label="E-mail" error={emailError}>
         <Input
           id="email"
