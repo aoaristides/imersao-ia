@@ -1,0 +1,23 @@
+import { redirect } from "next/navigation";
+import { Rail } from "@/app/components/workspace-nav/rail";
+import { Sidebar } from "@/app/components/workspace-nav/sidebar";
+import { getCurrentPerson } from "@/app/services/chat-api";
+import { getSessionToken } from "@/app/services/session-cookie";
+
+/** Layout das telas logadas: verifica a Sessão na API a cada renderização. */
+export default async function AppLayout({ children }: LayoutProps<"/">) {
+  const token = await getSessionToken();
+  // Sem Sessão válida (ou, nesta tarefa, sem conseguir verificar), vai pela rota que apaga o cookie.
+  const result = token ? await getCurrentPerson(token) : null;
+  if (result?.status !== "ok") {
+    redirect("/api/session/expired");
+  }
+
+  return (
+    <div className="flex h-dvh">
+      <Rail person={result.person} />
+      <Sidebar />
+      <main className="flex min-w-0 flex-1 items-center justify-center bg-surface">{children}</main>
+    </div>
+  );
+}
