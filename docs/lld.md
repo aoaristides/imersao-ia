@@ -1,6 +1,6 @@
 # LLD — Full Cycle Chat
 
-2026-11-12 · Luiz Carlos · Status: rascunho · HLD: [hld.md](hld.md)
+2026-11-30 · Luiz Carlos · Status: rascunho · HLD: [hld.md](hld.md)
 
 **Onde mora cada fato**
 
@@ -819,8 +819,10 @@ telas logadas, que corrigem o cookie (spec da F09, seção "Cliente", "Tema").
   desconexão pelo servidor mandam para `GET /api/session/expired`, com o `?para=` da página atual.
   Outra falha de conexão tenta de novo, com a faixa de conexão na tela.
 - **Voltar para onde ia:** quem é mandado para "Entrar" leva o caminho pedido em `?para=`.
-  - Só vale um caminho relativo que começa com `/` e cujo segundo caractere não é `/` nem `\`
-    (o navegador trata `/\` como `//`).
+  - Só vale um caminho relativo que começa com `/`, cujo segundo caractere não é `/` nem `\`
+    (o navegador trata `/\` como `//`) e que não tem caractere de controle (U+0000 a U+001F e
+    U+007F) em nenhuma posição: o parser de URL apaga TAB e quebra de linha, e `/<TAB>/outro-site`
+    vira `//outro-site`.
   - Sem ele, ou com outro valor, a Pessoa vai para a Home depois de entrar.
 - **Histórico depois de sair:**
   - As telas logadas saem com `Cache-Control: no-store`.
