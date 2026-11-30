@@ -72,10 +72,7 @@ export class AccountsCommand {
     }
   }
 
-  /**
-   * Primeiro revoga as Sessões, depois troca a senha: uma falha entre as duas escritas deixa
-   * a Pessoa sem Sessões e com a senha antiga, e nunca a senha nova com Sessões antigas.
-   */
+  /** Troca a senha e revoga as Sessões numa transação só (LLD, "Sessão e login"). */
   private async resetPassword(email: string): Promise<ExitCode> {
     const person = await this.people.findByEmail(email);
     if (!person) {
@@ -87,8 +84,7 @@ export class AccountsCommand {
       return 1;
     }
 
-    const revoked = await this.sessions.revokeAll(person.id);
-    await this.people.changePassword(person.id, password);
+    const revoked = await this.sessions.resetPassword(person.id, password);
     this.output.info(
       `Senha redefinida: ${person.email} (${revoked} Sessão(ões) revogada(s))`,
     );

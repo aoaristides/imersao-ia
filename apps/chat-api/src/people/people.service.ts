@@ -34,14 +34,6 @@ export class PeopleService {
     return this.people.save(person);
   }
 
-  /** Troca o hash da senha da Pessoa pelo da senha nova. */
-  async changePassword(personId: string, password: string): Promise<void> {
-    await this.people.update(
-      { id: personId },
-      { passwordHash: await this.passwords.hash(password) },
-    );
-  }
-
   findByEmail(email: string): Promise<Person | null> {
     return this.people.findOneBy({ email: normalizeEmail(email) });
   }

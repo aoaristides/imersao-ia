@@ -512,6 +512,10 @@ de implementação", seção "Segurança".
   corpo.
 - Com a credencial certa e o e-mail fora do bloqueio, a API cria uma Sessão com `expires_at` =
   agora + `duração da Sessão` e devolve o token.
+- A Sessão só é gravada se o hash que o login verificou ainda é o da Pessoa, conferido na própria
+  gravação com a linha da Pessoa travada (`FOR SHARE`). Assim, um login com a senha antiga que
+  corre com a redefinição espera por ela e não grava Sessão; ele recebe `invalid_credentials` e
+  conta como falha no limite.
 
 **Verificar**
 
@@ -526,7 +530,8 @@ de implementação", seção "Segurança".
 
 - Sair apaga a Sessão apresentada. As outras Sessões da mesma Pessoa continuam valendo.
 - Revogar é apagar a linha, pelo comando de contas; a próxima requisição com aquela Sessão recebe
-  `unauthenticated`. Redefinir a senha revoga todas as Sessões da Pessoa.
+  `unauthenticated`. Redefinir a senha revoga todas as Sessões da Pessoa: a troca do hash e a
+  revogação são uma transação só, nessa ordem, com o hash calculado antes dela.
 
 **Limite de tentativas** ([ADR 0023](adr/0023-limite-de-login-por-email.md))
 
