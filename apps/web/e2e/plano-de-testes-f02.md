@@ -61,3 +61,13 @@ A Home vazia segue provada por `login/entrar-ate-a-home.spec.ts`, da F01.
 A Home vazia segue provada por `login/entrar-ate-a-home.spec.ts` e por
 `acessibilidade/entrar-e-home-sem-violacoes.spec.ts`, da F01. O erro da lista e o carregamento são
 verificações do agente, em `tarefas/06-cair-na-ultima-conversa/erro-da-lista.md`.
+
+## Cenários da T07 (escritos)
+
+| Arquivo | Passos | Resultado esperado |
+| --- | --- | --- |
+| `conversa/secao-canais-recolhe.spec.ts` | Abrir um Canal; clicar no título "Canais" duas vezes; depois focá-lo e apertar Enter duas vezes | O botão alterna `aria-expanded` entre `true` e `false`, e a linha do Canal some e volta, pelo clique e pelo teclado |
+| `conversa/linha-ativa.spec.ts` | Dois Canais; abrir o primeiro; clicar no segundo; voltar e avançar | A linha do Canal aberto tem `aria-current="page"` e a outra não, e a marca acompanha a troca, o voltar e o avançar |
+
+O esqueleto e o erro da barra lateral e do histórico são verificações do agente, em
+`tarefas/07-carregamento-e-erros-da-barra-lateral-e-da-conversa/erros-e-carregamento.md`.

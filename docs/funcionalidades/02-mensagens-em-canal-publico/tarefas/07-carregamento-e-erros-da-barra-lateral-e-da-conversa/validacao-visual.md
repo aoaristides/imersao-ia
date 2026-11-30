@@ -2,8 +2,9 @@
 
 Capturas da web em 1440 × 900, no Chromium do contêiner `e2e`, tiradas na verificação de
 `erros-e-carregamento.md`, ao lado das capturas dos frames do Figma (arquivo `slack`, página
-Telas). O tema escuro da web é o `data-theme="dark"` na raiz. No Figma, a página Telas está no modo
-Dark da coleção Semantic; a captura clara aplicou o modo Light só a cada frame, removido depois.
+Telas). O tema escuro da web é o `data-theme="dark"` na raiz. As capturas dos frames são as que já
+estavam nesta pasta: o MCP do Figma deste ambiente não tem acesso de edição, então não foram
+regravadas.
 
 | Estado | Frame | Web, claro | Figma, claro | Web, escuro | Figma, escuro |
 | --- | --- | --- | --- | --- | --- |
@@ -17,10 +18,10 @@ Dark da coleção Semantic; a captura clara aplicou o modo Light só a cada fram
 ## Diferenças encontradas
 
 - **Barra lateral com erro (25:19177).** No frame, a área da Conversa segue em "Histórico
-  carregando". Na web, a mesma falha do banco também impede a leitura da Conversa, e a área mostra o
-  erro do histórico sem cabeçalho. Com só a lista em falha, a área segue normal.
-- **Ajustes feitos na validação.** As linhas de esqueleto da barra lateral passaram a ter 8 px de
-  altura, com 16 px entre elas e as larguras do frame. O botão do erro do histórico passou ao
-  tamanho médio, e o esqueleto do nome no cabeçalho, a 20 px de altura.
-- **Itens de outras funcionalidades:** os mesmos da validação da F02-T02 (o botão de Pessoas no
-  cabeçalho, o botão de menções na caixa de mensagem, as seções e o trilho que ainda não existem).
+  carregando". Na web, só a lista foi posta em falha, e a área mostra a Conversa normal.
+- **Caixa de mensagem no erro do histórico (21:4642).** No frame ela está habilitada. Na web fica
+  desabilitada: sem a primeira página, a lista que recebe a Mensagem enviada não existe.
+- **Itens de outras funcionalidades:** o botão de Pessoas no cabeçalho, o botão de menções na caixa
+  de mensagem, o botão de nova mensagem e o Atividade no trilho, as seções "Mensagens diretas" e
+  "Agentes" e o "Adicionar canal" ainda não existem na web, como na validação da F02-T02.
+- **Dados de teste:** o nome do Canal, as Mensagens e a Pessoa (iniciais AS) são os do roteiro.
