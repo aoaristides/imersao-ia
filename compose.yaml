@@ -67,6 +67,7 @@ services:
       context: ./apps/chat-api
       dockerfile: Dockerfile.dev
     init: true
+    working_dir: /home/node/app/apps/chat-api
     volumes:
       - .:/home/node/app
     environment:
