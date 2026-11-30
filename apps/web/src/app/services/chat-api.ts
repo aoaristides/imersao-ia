@@ -1,4 +1,6 @@
+import { cache } from "react";
 import { env } from "@/app/config/env";
+import { initials } from "@/app/utils/initials";
 
 /** Tempo limite de cada chamada à API do chat. */
 const REQUEST_TIMEOUT_MS = 5000;
@@ -50,8 +52,13 @@ export async function login(email: string, password: string): Promise<LoginResul
   return { status: "failure" };
 }
 
-/** Verifica a Sessão: `GET /v1/sessions/current`, repassando o cookie como o navegador o mandou. */
-export async function getCurrentPerson(sessionToken: string): Promise<CurrentPersonResult> {
+/**
+ * Verifica a Sessão: `GET /v1/sessions/current`, repassando o cookie como o navegador o mandou.
+ * Memorizada por requisição (`cache` do React): o layout e a página leem a Pessoa numa chamada só.
+ */
+export const getCurrentPerson = cache(async function getCurrentPerson(
+  sessionToken: string,
+): Promise<CurrentPersonResult> {
   const response = await request("/v1/sessions/current", {
     headers: { Cookie: `${env.SESSION_COOKIE_NAME}=${sessionToken}` },
   });
@@ -64,7 +71,7 @@ export async function getCurrentPerson(sessionToken: string): Promise<CurrentPer
     return { status: "unauthenticated" };
   }
   return { status: "failure" };
-}
+});
 
 /** Sai: `DELETE /v1/sessions/current`. Devolve `false` se a API não confirmou (a Sessão pode já ter acabado). */
 export async function logout(sessionToken: string): Promise<boolean> {
@@ -73,4 +80,151 @@ export async function logout(sessionToken: string): Promise<boolean> {
     headers: { Cookie: `${env.SESSION_COOKIE_NAME}=${sessionToken}` },
   });
   return response?.status === 204;
+}
+
+export type Conversation = { id: string; kind: string; name: string | null; topic: string | null };
+
+export type MessageAuthor = { id: string; name: string; initials: string };
+
+/** Mensagem gravada, com o autor e as iniciais dele calculadas no servidor. */
+export type Message = {
+  id: string;
+  conversationId: string;
+  clientId: string;
+  author: MessageAuthor;
+  body: string;
+  createdAt: string;
+};
+
+export type MessagePage = { messages: Message[]; hasMore: boolean };
+
+export type ListConversationsResult =
+  | { status: "ok"; conversations: Conversation[] }
+  | { status: "unauthenticated" }
+  | { status: "failure" };
+
+export type GetConversationResult =
+  | { status: "ok"; conversation: Conversation }
+  | { status: "unauthenticated" }
+  | { status: "not_found" }
+  | { status: "failure" };
+
+export type ListLatestMessagesResult =
+  | { status: "ok"; page: MessagePage }
+  | { status: "unauthenticated" }
+  | { status: "not_found" }
+  | { status: "failure" };
+
+export type SendMessageResult =
+  | { status: "ok"; message: Message }
+  | { status: "invalid" }
+  | { status: "unauthenticated" }
+  | { status: "not_found" }
+  | { status: "failure" };
+
+type ApiMessage = {
+  id: string;
+  conversation_id: string;
+  client_id: string;
+  author: { id: string; name: string };
+  body: string;
+  created_at: string;
+};
+
+function toMessage(message: ApiMessage): Message {
+  return {
+    id: message.id,
+    conversationId: message.conversation_id,
+    clientId: message.client_id,
+    author: {
+      id: message.author.id,
+      name: message.author.name,
+      initials: initials(message.author.name),
+    },
+    body: message.body,
+    createdAt: message.created_at,
+  };
+}
+
+function authHeaders(sessionToken: string): Record<string, string> {
+  return { Cookie: `${env.SESSION_COOKIE_NAME}=${sessionToken}` };
+}
+
+/** As Conversas de que a Pessoa é Membro: `GET /v1/conversations`. */
+export async function listConversations(sessionToken: string): Promise<ListConversationsResult> {
+  const response = await request("/v1/conversations", { headers: authHeaders(sessionToken) });
+
+  if (response?.status === 200) {
+    const body = (await response.json()) as { conversations: Conversation[] };
+    return { status: "ok", conversations: body.conversations };
+  }
+  return response?.status === 401 ? { status: "unauthenticated" } : { status: "failure" };
+}
+
+/** Uma Conversa: `GET /v1/conversations/:id`. */
+export async function getConversation(
+  sessionToken: string,
+  conversationId: string,
+): Promise<GetConversationResult> {
+  const response = await request(`/v1/conversations/${encodeURIComponent(conversationId)}`, {
+    headers: authHeaders(sessionToken),
+  });
+
+  if (response?.status === 200) {
+    const body = (await response.json()) as { conversation: Conversation };
+    return { status: "ok", conversation: body.conversation };
+  }
+  if (response?.status === 404) {
+    return { status: "not_found" };
+  }
+  return response?.status === 401 ? { status: "unauthenticated" } : { status: "failure" };
+}
+
+/** A página mais recente do histórico: `GET /v1/conversations/:id/messages`. */
+export async function listLatestMessages(
+  sessionToken: string,
+  conversationId: string,
+): Promise<ListLatestMessagesResult> {
+  const response = await request(
+    `/v1/conversations/${encodeURIComponent(conversationId)}/messages`,
+    { headers: authHeaders(sessionToken) },
+  );
+
+  if (response?.status === 200) {
+    const body = (await response.json()) as { messages: ApiMessage[]; has_more: boolean };
+    return { status: "ok", page: { messages: body.messages.map(toMessage), hasMore: body.has_more } };
+  }
+  if (response?.status === 404) {
+    return { status: "not_found" };
+  }
+  return response?.status === 401 ? { status: "unauthenticated" } : { status: "failure" };
+}
+
+/** Envia uma Mensagem: `POST /v1/conversations/:id/messages`. */
+export async function sendMessage(
+  sessionToken: string,
+  conversationId: string,
+  clientId: string,
+  body: string,
+): Promise<SendMessageResult> {
+  const response = await request(
+    `/v1/conversations/${encodeURIComponent(conversationId)}/messages`,
+    {
+      method: "POST",
+      headers: { ...authHeaders(sessionToken), "Content-Type": "application/json" },
+      body: JSON.stringify({ client_id: clientId, body }),
+    },
+  );
+
+  if (response?.status === 201) {
+    const result = (await response.json()) as { message: ApiMessage };
+    return { status: "ok", message: toMessage(result.message) };
+  }
+  if (response?.status === 400) {
+    return { status: "invalid" };
+  }
+  if (response?.status === 404) {
+    return { status: "not_found" };
+  }
+  return response?.status === 401 ? { status: "unauthenticated" } : { status: "failure" };
 }

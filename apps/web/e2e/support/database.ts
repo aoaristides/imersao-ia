@@ -1,4 +1,7 @@
+import { randomUUID } from "node:crypto";
 import pg from "pg";
+import { TEST_PASSWORD_HASH } from "./test-person";
+import { uuidV7At } from "./uuid-v7";
 
 /** Abre uma conexão com o banco `chat`, roda a função e fecha. */
 async function withChatDatabase<T>(run: (client: pg.Client) => Promise<T>): Promise<T> {
@@ -30,5 +33,63 @@ export function countSessionsOf(personId: string): Promise<number> {
       [personId],
     );
     return Number(result.rows[0].total);
+  });
+}
+
+export type ChannelRow = { id: string; name: string; topic: string };
+
+/**
+ * Cria um Canal público direto no banco `chat`, com nome `e2e-` e só as participações das Pessoas
+ * passadas (LLD, "Ambiente de desenvolvimento": a Pessoa de teste não entra nos Canais dos outros).
+ */
+export function insertChannel(options: {
+  memberIds: string[];
+  nameSuffix?: string;
+  topic?: string;
+}): Promise<ChannelRow> {
+  const channel: ChannelRow = {
+    id: randomUUID(),
+    name: `e2e-${options.nameSuffix ?? "canal"}-${randomUUID().replaceAll("-", "").slice(0, 12)}`,
+    topic: options.topic ?? "Conversas do time e avisos do dia a dia",
+  };
+  return withChatDatabase(async (client) => {
+    await client.query(
+      "INSERT INTO conversations (id, kind, name, topic) VALUES ($1, 'public_channel', $2, $3)",
+      [channel.id, channel.name, channel.topic],
+    );
+    for (const personId of options.memberIds) {
+      await client.query(
+        "INSERT INTO conversation_members (id, conversation_id, person_id) VALUES ($1, $2, $3)",
+        [randomUUID(), channel.id, personId],
+      );
+    }
+    return channel;
+  });
+}
+
+export type SeedMessage = { authorId: string; body: string; at: Date };
+
+/** Grava Mensagens direto no banco, nos instantes pedidos (o `id` UUID v7 e o `created_at`). */
+export function insertMessages(conversationId: string, messages: SeedMessage[]): Promise<void> {
+  return withChatDatabase(async (client) => {
+    for (const message of messages) {
+      await client.query(
+        `INSERT INTO messages (id, conversation_id, author_id, client_id, body, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $6)`,
+        [uuidV7At(message.at), conversationId, message.authorId, randomUUID(), message.body, message.at],
+      );
+    }
+  });
+}
+
+/** Cria uma Pessoa de teste (autora de Mensagens de outro nome), direto no banco. */
+export function insertPerson(name: string): Promise<{ id: string; name: string }> {
+  const person = { id: randomUUID(), name };
+  return withChatDatabase(async (client) => {
+    await client.query(
+      "INSERT INTO people (id, email, name, password_hash) VALUES ($1, $2, $3, $4)",
+      [person.id, `e2e-${randomUUID()}@teste.local`, name, TEST_PASSWORD_HASH],
+    );
+    return person;
   });
 }
