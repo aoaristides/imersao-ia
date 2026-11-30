@@ -1,6 +1,6 @@
 # 10: Caminho de volta sem caractere de controle
 
-**Status:** em andamento
+**Status:** concluída
 
 **O que construir:** o caminho de volta (`?para=`) deixa de aceitar caractere de controle. Hoje
 `/<TAB>/outro-site` passa pela checagem da 05 e o parser de URL o transforma em `//outro-site`,
@@ -16,11 +16,11 @@ cabeçalhos `Host` e `X-Forwarded-Proto`. Referências:
 
 **Bloqueada por:** 09 (Falha ao verificar a Sessão)
 
-- [ ] **CA1** · Depois de entrar com `?para=` contendo caractere de controle (`/%09/outro-site`,
+- [x] **CA1** · Depois de entrar com `?para=` contendo caractere de controle (`/%09/outro-site`,
   `/%0A/outro-site`), a Pessoa cai na Home.
-- [ ] **CA2** · `GET /api/session/expired?para=/%09/outro-site` com Sessão válida leva a `/` do
+- [x] **CA2** · `GET /api/session/expired?para=/%09/outro-site` com Sessão válida leva a `/` do
   próprio chat, nunca a outro host.
-- [ ] **CA3** · A rota `GET /api/session/expired` responde com `Location` relativo, sem ler
+- [x] **CA3** · A rota `GET /api/session/expired` responde com `Location` relativo, sem ler
   `Host` nem `X-Forwarded-Proto`.
-- [ ] **CA4** · O LLD registra a regra do caractere de controle em "Voltar para onde ia".
-- [ ] **CA5** · `lint`, `tsc`, `build` e o Playwright da web passam no contêiner.
+- [x] **CA4** · O LLD registra a regra do caractere de controle em "Voltar para onde ia".
+- [x] **CA5** · `lint`, `tsc`, `build` e o Playwright da web passam no contêiner.

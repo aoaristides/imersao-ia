@@ -1,12 +1,16 @@
 /** Cabeçalho que o proxy preenche com o caminho pedido (com a busca), para o layout logado ler. */
 export const REQUESTED_PATH_HEADER = "x-fc-path";
 
+/** Caractere de controle em qualquer posição: o parser de URL apaga TAB e quebra de linha. */
+const CONTROL_CHARACTER = /[\u0000-\u001F\u007F]/;
+
 /**
  * Diz se o valor é um caminho do próprio chat: relativo, começando com `/` e sem `/` ou `\` logo
- * depois, porque o navegador trata `/\outro-site` como `//outro-site` (LLD, "Voltar para onde ia").
+ * depois, porque o navegador trata `/\outro-site` como `//outro-site`, e sem caractere de
+ * controle, porque `/<TAB>/outro-site` vira `//outro-site` (LLD, "Voltar para onde ia").
  */
 export function isSafeReturnPath(value: string | null | undefined): value is string {
-  return typeof value === "string" && /^\/(?![/\\])/.test(value);
+  return typeof value === "string" && /^\/(?![/\\])/.test(value) && !CONTROL_CHARACTER.test(value);
 }
 
 /** O caminho para onde ir depois de entrar: o pedido, se for seguro, ou a Home. */
