@@ -1,4 +1,5 @@
 import { DomainError } from '../common/errors/domain.error.js';
+import { ConversationsService } from '../conversations/conversations.service.js';
 import { PeopleService } from '../people/people.service.js';
 import { SessionsService } from '../sessions/sessions.service.js';
 import type { PasswordPrompt } from './password-prompt.js';
@@ -29,6 +30,7 @@ export type ExitCode = 0 | 1 | 2;
 export class AccountsCommand {
   constructor(
     private readonly people: PeopleService,
+    private readonly conversations: ConversationsService,
     private readonly sessions: SessionsService,
     private readonly prompt: PasswordPrompt,
     private readonly output: CommandOutput,
@@ -60,7 +62,11 @@ export class AccountsCommand {
     }
 
     try {
-      const person = await this.people.create({ email, name, password });
+      const person = await this.conversations.createPersonInPublicChannels({
+        email,
+        name,
+        password,
+      });
       this.output.info(`Pessoa criada: ${person.email}`);
       return 0;
     } catch (error) {

@@ -107,6 +107,78 @@ describe('ChannelsCommand', () => {
     expect(await countChannels(name)).toBe(0);
   });
 
+  async function topicOf(name: string): Promise<string | null> {
+    const rows = await dataSource.query<{ topic: string | null }[]>(
+      'SELECT topic FROM conversations WHERE name = $1',
+      [name],
+    );
+    return rows[0].topic;
+  }
+
+  it('set-topic troca o Tópico do Canal pela mesma regra do create', async () => {
+    const name = uniqueChannelName();
+    await run(['create', name, 'Tópico antigo']);
+
+    const code = await run(['set-topic', name, '  Tópico novo  ']);
+
+    expect(code).toBe(0);
+    expect(await topicOf(name)).toBe('Tópico novo');
+  });
+
+  it('set-topic com o Tópico vazio apaga o Tópico', async () => {
+    const name = uniqueChannelName();
+    await run(['create', name, 'Tópico antigo']);
+
+    const code = await run(['set-topic', name, '']);
+
+    expect(code).toBe(0);
+    expect(await topicOf(name)).toBeNull();
+  });
+
+  it('set-topic recusa um nome que não existe, com mensagem', async () => {
+    const name = uniqueChannelName();
+
+    const code = await run(['set-topic', name, 'Qualquer']);
+
+    expect(code).toBe(1);
+    expect(messages).toContain(`Canal não encontrado: ${name}.`);
+  });
+
+  it('set-topic recusa Tópico com quebra de linha sem gravar', async () => {
+    const name = uniqueChannelName();
+    await run(['create', name, 'Tópico antigo']);
+
+    const code = await run(['set-topic', name, 'linha 1\nlinha 2']);
+
+    expect(code).toBe(1);
+    expect(await topicOf(name)).toBe('Tópico antigo');
+  });
+
+  it('list mostra o Canal com o número de Membros e o Tópico, em ordem alfabética', async () => {
+    const first = uniqueChannelName('aaa');
+    const second = uniqueChannelName('aaa');
+    await run(['create', first, 'Avisos']);
+    await run(['create', second]);
+    const [{ total }] = await dataSource.query<{ total: string }[]>(
+      'SELECT count(*) AS total FROM conversation_members m JOIN conversations c ON c.id = m.conversation_id WHERE c.name = $1',
+      [first],
+    );
+    messages = [];
+
+    const code = await run(['list']);
+
+    const ordered = await dataSource.query<{ name: string }[]>(
+      "SELECT name FROM conversations WHERE kind = 'public_channel' ORDER BY name",
+    );
+    const lines = messages.filter((line) => line.startsWith('#'));
+    expect(code).toBe(0);
+    expect(lines).toContain(`#${first} (${total} Membros) Avisos`);
+    expect(lines).toContain(`#${second} (${total} Membros)`);
+    expect(lines.map((line) => line.slice(1).split(' ')[0])).toEqual(
+      ordered.map((row) => row.name),
+    );
+  });
+
   it('sai com 2 e mostra o uso para uma operação desconhecida', async () => {
     const code = await run(['apagar']);
 
