@@ -22,6 +22,7 @@
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "accounts": "node --import tsx ./src/accounts/cli.ts",
+    "channels": "node --import tsx ./src/channels/cli.ts",
     "typeorm": "node --import tsx ./node_modules/typeorm/cli.js",
     "migration:generate": "pnpm typeorm migration:generate -d src/database/data-source.ts",
     "migration:run": "pnpm typeorm migration:run -d src/database/data-source.ts",

@@ -5,6 +5,7 @@ export type ErrorCode =
   | 'unauthenticated'
   | 'too_many_login_attempts'
   | 'email_already_registered'
+  | 'conversation_not_found'
   | 'not_found'
   | 'payload_too_large'
   | 'request_rejected'
@@ -20,6 +21,7 @@ export const ERROR_STATUS: Record<ErrorCode, number> = {
   unauthenticated: 401,
   too_many_login_attempts: 429,
   email_already_registered: 409,
+  conversation_not_found: 404,
   not_found: 404,
   payload_too_large: 413,
   request_rejected: 400,

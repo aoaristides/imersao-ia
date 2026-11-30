@@ -41,6 +41,7 @@ docker compose -f compose.yaml exec chat-api <comando>
 | `pnpm accounts reset-password <e-mail>` | Lê a senha nova do terminal, troca o hash e revoga todas as Sessões da Pessoa |
 | `pnpm accounts revoke-sessions <e-mail>` | Apaga todas as Sessões da Pessoa |
 | `pnpm accounts purge-expired-sessions` | Apaga as Sessões vencidas |
+| `pnpm channels create <nome> ["<tópico>"]` | Comando de canais: cria o Canal público com o nome (de 1 a 80 caracteres, em minúsculas, só letras, dígitos, `-` e `_`) e o Tópico opcional, e inclui todas as Pessoas como Membros. Recusa nome repetido ou inválido |
 
 O `pnpm lint` roda com `--fix`: corrige o que dá e aponta o resto. O `pnpm format` reescreve os arquivos com o Prettier.
 

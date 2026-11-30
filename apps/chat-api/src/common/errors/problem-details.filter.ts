@@ -26,6 +26,7 @@ const DETAIL_BY_CODE: Record<ErrorCode, string> = {
   too_many_login_attempts:
     'Tentativas de entrar demais. Aguarde alguns minutos e tente de novo.',
   email_already_registered: 'Já existe uma Pessoa com esse e-mail.',
+  conversation_not_found: 'A Conversa não foi encontrada.',
   not_found: 'O recurso não foi encontrado.',
   payload_too_large: 'O corpo da requisição é grande demais.',
   request_rejected: 'A requisição foi recusada.',
