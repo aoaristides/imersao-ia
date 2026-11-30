@@ -5,6 +5,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { LessThanOrEqual, Repository } from 'typeorm';
 import { normalizeEmail } from '../common/normalize-email.js';
 import type { Env } from '../config/env.schema.js';
+import { LoginAttemptsService } from '../login-attempts/login-attempts.service.js';
 import { PasswordHasher } from '../people/password-hasher.js';
 import { PeopleService } from '../people/people.service.js';
 import { InvalidCredentialsError } from './invalid-credentials.error.js';
@@ -47,17 +48,25 @@ export class SessionsService {
     @Inject(PeopleService) private readonly people: PeopleService,
     @Inject(PasswordHasher) private readonly passwords: PasswordHasher,
     @Inject(ConfigService) private readonly config: ConfigService<Env, true>,
+    @Inject(LoginAttemptsService)
+    private readonly loginAttempts: LoginAttemptsService,
   ) {}
 
   async login(email: string, password: string): Promise<LoginResult> {
-    const person = await this.people.findByEmail(normalizeEmail(email));
+    const normalizedEmail = normalizeEmail(email);
+    await this.loginAttempts.assertNotBlocked(normalizedEmail);
+
+    const person = await this.people.findByEmail(normalizedEmail);
     if (!person) {
       await this.passwords.verifyAgainstDummy(password);
+      await this.loginAttempts.recordFailure(normalizedEmail);
       throw new InvalidCredentialsError();
     }
     if (!(await this.passwords.verify(person.passwordHash, password))) {
+      await this.loginAttempts.recordFailure(normalizedEmail);
       throw new InvalidCredentialsError();
     }
+    await this.loginAttempts.clear(normalizedEmail);
 
     const token = randomBytes(32).toString('base64url');
     const now = new Date();

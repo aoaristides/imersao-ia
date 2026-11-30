@@ -10,9 +10,8 @@ criado antes do código (CA6).
 
 ## Diferenças encontradas
 
-- **Botão em `primary-hover`.** A captura da web pega o botão com o foco devolvido depois do
-  envio e o ponteiro recém-saído; é estado de interação, e não diferença de desenho.
 - **Quebra da mensagem.** As duas versões quebram a mensagem em duas linhas; a última palavra muda
   pela largura da Lato no Chromium do contêiner (a mesma diferença registrada na T03 e na T04).
+- **Capturas da web.** Regravadas com o Playwright na implementação. O indicador de desenvolvimento do Next fica oculto na captura.
 - **E-mail e senha.** Os valores dos campos são os da captura (um e-mail de teste e a senha
   errada), e não os do frame; o que importa é que continuam preenchidos.

@@ -8,6 +8,7 @@ export type SessionPerson = { id: string; name: string; email: string };
 export type LoginResult =
   | { status: "ok"; token: string; person: SessionPerson }
   | { status: "invalid_credentials" }
+  | { status: "too_many_attempts" }
   | { status: "failure" };
 
 export type CurrentPersonResult =
@@ -42,6 +43,9 @@ export async function login(email: string, password: string): Promise<LoginResul
   }
   if (response?.status === 401) {
     return { status: "invalid_credentials" };
+  }
+  if (response?.status === 429) {
+    return { status: "too_many_attempts" };
   }
   return { status: "failure" };
 }
