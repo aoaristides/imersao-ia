@@ -23,3 +23,13 @@ nome), `seedMessages` (Mensagens com datas conhecidas) e `createOtherPerson`.
 | `acessibilidade/conversa-sem-violacoes.spec.ts` | axe na Conversa | Sem violações |
 
 A Home vazia segue provada por `login/entrar-ate-a-home.spec.ts`, da F01.
+
+## Cenários da T03 (escritos)
+
+| Arquivo | Passos | Resultado esperado |
+| --- | --- | --- |
+| `conversa/rolar-ate-o-comeco.spec.ts` | Canal com 120 Mensagens; abrir; rolar até o topo duas vezes | Abre nas mais recentes; a página anterior chega pela rota do BFF (`?before=`) e a Mensagem que estava no topo continua no mesmo lugar da tela; na segunda, as 120 estão na lista e aparece "Este é o começo do canal" com o Tópico |
+| `conversa/carregar-anteriores-pelo-teclado.spec.ts` | Canal com 60 Mensagens; focar a área de rolagem e Page Up; Tab até o link; Enter | A área rola pela tecla; o link é alcançado pelo teclado e carrega as anteriores |
+| `conversa/falha-ao-carregar-anteriores.spec.ts` | Abortar a rota do BFF; rolar ao topo; liberar a rota e clicar no link | As 50 Mensagens ficam e o link volta; o clique carrega as anteriores |
+| `conversa/canal-sem-mensagens.spec.ts` | Abrir um Canal sem Mensagens | Só "Este é o começo do canal #nome", com o Tópico |
+| `conversa/anteriores-com-sessao-revogada.spec.ts` | Apagar as Sessões; rolar ao topo | Vai a Entrar com o `?para=` da Conversa |

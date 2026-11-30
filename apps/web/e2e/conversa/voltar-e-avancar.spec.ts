@@ -11,15 +11,15 @@ test("voltar e avançar do navegador trocam de Canal", async ({
     .getByRole("complementary", { name: "Workspace" })
     .getByRole("link", { name: second.name })
     .click();
-  await expect(page.getByRole("heading", { name: second.name })).toBeVisible();
+  await expect(page.getByRole("heading", { name: second.name, level: 1 })).toBeVisible();
 
   await page.goBack();
 
   await expect(page).toHaveURL(`/conversas/${first.id}`);
-  await expect(page.getByRole("heading", { name: first.name })).toBeVisible();
+  await expect(page.getByRole("heading", { name: first.name, level: 1 })).toBeVisible();
 
   await page.goForward();
 
   await expect(page).toHaveURL(`/conversas/${second.id}`);
-  await expect(page.getByRole("heading", { name: second.name })).toBeVisible();
+  await expect(page.getByRole("heading", { name: second.name, level: 1 })).toBeVisible();
 });

@@ -18,5 +18,5 @@ test("abre um Canal pelo teclado: foca o link da barra lateral e aperta Enter", 
   await page.keyboard.press("Enter");
 
   await expect(page).toHaveURL(`/conversas/${second.id}`);
-  await expect(page.getByRole("heading", { name: second.name })).toBeVisible();
+  await expect(page.getByRole("heading", { name: second.name, level: 1 })).toBeVisible();
 });

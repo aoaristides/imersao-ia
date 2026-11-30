@@ -39,6 +39,7 @@ export default async function ConversationPage({ params }: PageProps<"/conversas
         key={id}
         conversationId={id}
         channelName={channelName}
+        topic={conversation.conversation.topic}
         firstPage={history.page}
       />
     </>

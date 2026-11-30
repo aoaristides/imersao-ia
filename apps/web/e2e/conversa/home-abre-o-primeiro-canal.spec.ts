@@ -10,5 +10,5 @@ test("a Home abre o primeiro Canal da lista, em ordem alfabética", async ({
   await page.goto("/");
 
   await expect(page).toHaveURL(`/conversas/${first.id}`);
-  await expect(page.getByRole("heading", { name: first.name })).toBeVisible();
+  await expect(page.getByRole("heading", { name: first.name, level: 1 })).toBeVisible();
 });

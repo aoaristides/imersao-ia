@@ -3,11 +3,10 @@ import type { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adap
 import { Inject, Injectable } from '@nestjs/common';
 import { ConversationsService } from '../conversations/conversations.service.js';
 import { PeopleService } from '../people/people.service.js';
+import { LessThan } from 'typeorm';
 import { Message } from './message.entity.js';
+import { DEFAULT_PAGE_SIZE } from './page-size.js';
 import { toMessageResponse, type MessageResponse } from './message.response.js';
-
-/** Tamanho da página do histórico (LLD, "Valores e configuração"). */
-export const DEFAULT_PAGE_SIZE = 50;
 
 export interface MessagePage {
   messages: MessageResponse[];
@@ -30,20 +29,29 @@ export class MessagesService {
     @Inject(PeopleService) private readonly people: PeopleService,
   ) {}
 
-  /** A página mais recente do histórico, em ordem cronológica. */
-  async listLatest(
+  /**
+   * Uma página do histórico, em ordem cronológica: as Mensagens anteriores a `before` (o id da
+   * mais antiga já recebida) ou, sem ele, as mais recentes. `hasMore` diz se há Mensagens ainda
+   * mais antigas.
+   */
+  async listPage(
     conversationId: string,
     personId: string,
+    options: { before?: string; limit?: number } = {},
   ): Promise<MessagePage> {
     await this.conversations.getForMember(conversationId, personId);
+    const limit = options.limit ?? DEFAULT_PAGE_SIZE;
 
     const newestFirst = await this.txHost.tx.getRepository(Message).find({
-      where: { conversationId },
+      where: {
+        conversationId,
+        ...(options.before ? { id: LessThan(options.before) } : {}),
+      },
       order: { id: 'DESC' },
-      take: DEFAULT_PAGE_SIZE + 1,
+      take: limit + 1,
     });
-    const hasMore = newestFirst.length > DEFAULT_PAGE_SIZE;
-    const page = newestFirst.slice(0, DEFAULT_PAGE_SIZE).reverse();
+    const hasMore = newestFirst.length > limit;
+    const page = newestFirst.slice(0, limit).reverse();
 
     const authors = await this.people.findByIds([
       ...new Set(page.map((message) => message.authorId)),

@@ -5,9 +5,10 @@ do Figma (arquivo `slack`, página Telas). O tema escuro da web é o `data-theme
 Figma, a página Telas está no modo Dark da coleção Semantic; a captura clara aplicou o modo Light
 só a cada frame, removido depois.
 
-Os dados da web: `#geral` do banco de desenvolvimento com 60 Mensagens de "Luiz Carlos", com o
-sentinela desligado para o link aparecer parado. O carregamento foi segurado na rota do BFF até a
-captura. O começo do Canal usa `#anúncios`, sem Mensagens. As Mensagens foram apagadas depois.
+Os dados da web: um Canal `e2e-geral-...` com 60 Mensagens, criado pelas fixtures do Playwright.
+O indicador foi capturado com a rota do BFF segurada, e o link, depois que ela falhou (o sentinela
+fica desligado depois de uma falha, e o link aparece parado). O começo do Canal usa um Canal
+`e2e-anuncios-...` sem Mensagens.
 
 | Estado | Frame | Web, claro | Figma, claro | Web, escuro | Figma, escuro |
 | --- | --- | --- | --- | --- | --- |
@@ -24,8 +25,8 @@ captura. O começo do Canal usa `#anúncios`, sem Mensagens. As Mensagens foram 
 - **Indicador dentro do botão.** Na web, o Spinner fica dentro do próprio botão "Carregar mensagens
   anteriores" durante a carga, para quem chegou pelo teclado não perder o foco. Visualmente é igual
   ao frame.
-- **Canal do começo.** O frame usa `#geral`; a captura usa `#anúncios`, porque `#geral` tem
-  Mensagens no banco de desenvolvimento. O desenho (quadro de 48 com `#`, título e Tópico) é o
-  mesmo.
+- **Canal do começo.** O frame usa `#geral`; a captura usa um Canal sem Mensagens, com o Tópico
+  próprio. O desenho (quadro de 48 com `#`, título e Tópico) é o mesmo. Os nomes `e2e-...` são os
+  dos dados de teste.
 - **Sem a linha ativa, o divisor de dia e os itens de outras funcionalidades:** os mesmos da
   validação da F02-T02 (`../02-abrir-um-canal-e-enviar-uma-mensagem/validacao-visual.md`).

@@ -180,13 +180,18 @@ export async function getConversation(
   return response?.status === 401 ? { status: "unauthenticated" } : { status: "failure" };
 }
 
-/** A página mais recente do histórico: `GET /v1/conversations/:id/messages`. */
-export async function listLatestMessages(
+/**
+ * Uma página do histórico: `GET /v1/conversations/:id/messages`. Sem `before`, a mais recente; com
+ * ele, as Mensagens anteriores à Mensagem de id `before`.
+ */
+export async function listMessages(
   sessionToken: string,
   conversationId: string,
+  options: { before?: string } = {},
 ): Promise<ListLatestMessagesResult> {
+  const query = options.before ? `?before=${encodeURIComponent(options.before)}` : "";
   const response = await request(
-    `/v1/conversations/${encodeURIComponent(conversationId)}/messages`,
+    `/v1/conversations/${encodeURIComponent(conversationId)}/messages${query}`,
     { headers: authHeaders(sessionToken) },
   );
 
@@ -227,4 +232,12 @@ export async function sendMessage(
     return { status: "not_found" };
   }
   return response?.status === 401 ? { status: "unauthenticated" } : { status: "failure" };
+}
+
+/** A página mais recente do histórico. */
+export function listLatestMessages(
+  sessionToken: string,
+  conversationId: string,
+): Promise<ListLatestMessagesResult> {
+  return listMessages(sessionToken, conversationId);
 }
