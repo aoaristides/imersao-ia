@@ -1,62 +1,251 @@
-# Ambiente de desenvolvimento local. Detalhes e motivos: docs/lld.md, seção 10.
-# Os apps não sobem sozinhos: o contêiner instala as dependências e fica de pé.
-#   docker compose exec chat-api pnpm start:dev
-#   docker compose exec web pnpm dev
 name: fullcycle-slack-ia
-
-x-node-app: &node-app
-  init: true
-  volumes:
-    - .:/home/node/app
-  depends_on:
-    postgres:
-      condition: service_healthy
 
 services:
   web:
-    <<: *node-app
     build:
-      context: apps/web
+      context: ./apps/web
       dockerfile: Dockerfile.dev
-    working_dir: /home/node/app/apps/web
-    ports:
-      - "3000:3000"
+    # Init como PID 1: o sh do CMD ignora SIGTERM, e sem isso todo stop termina em kill (137).
+    init: true
+    volumes:
+      # Repositório inteiro: o file:../../packages/chat-events precisa resolver igual dentro e fora.
+      - .:/home/node/app
     environment:
       CHAT_API_URL: http://chat-api:3000
-      SESSION_COOKIE_DOMAIN: ""
+      # Endereço em que o navegador abre o WebSocket da API do chat.
+      CHAT_API_PUBLIC_URL: http://localhost:3001
+      # Serviço de agentes pela rede interna, com a credencial de serviço de desenvolvimento.
+      AGENTS_SERVICE_URL: http://agents:8000
+      AGENTS_SERVICE_TOKEN: dev-agents-service-token
+      SESSION_COOKIE_NAME: fc_session
       SESSION_COOKIE_SECURE: "false"
+    ports:
+      - "3000:3000"
+    depends_on:
+      - chat-api
+
+  # Testes de ponta a ponta do web e playwright-cli. Sobe só com --profile e2e e fica parado.
+  e2e:
+    # Mesma versão exata do @playwright/test do apps/web/package.json.
+    image: mcr.microsoft.com/playwright:v1.65.0-noble
+    profiles: [e2e]
+    init: true
+    user: "1000:1000"
+    working_dir: /home/node/app/apps/web
+    volumes:
+      - .:/home/node/app
+    environment:
+      # O navegador do teste abre a web e a API por localhost, como o da máquina, pelo
+      # encaminhador de portas (LLD, "Ambiente de desenvolvimento").
+      BASE_URL: http://localhost:3000
+      # As fixtures gravam as Pessoas de teste direto no banco chat (LLD, "Ambiente de desenvolvimento").
+      DATABASE_URL: postgres://chat:chat@postgres:5432/chat
+      # Estado de conexão dos Agentes, gravado pelos testes da F10 (support/agents.ts).
+      AGENTS_DATABASE_URL: postgres://agents:agents@postgres:5432/agents
+      # A fixture da recuperação apaga a época dos eventos no Redis de desenvolvimento.
+      REDIS_URL: redis://redis:6379/0
+      # O apoio de bot dos testes da F11 age pelas rotas /v1/bot (support/bot.ts).
+      CHAT_BOT_TOKEN: dev-chat-bot-token
+      # O apoio do Relatório da F14 age como o Worker na falha e na entrega (support/bot.ts).
+      CHAT_WORKER_TOKEN: dev-chat-worker-token
+      # O PDF de exemplo da F14 é gravado no S3 (support/s3.ts); o navegador segue a URL assinada por
+      # localhost:8333, que o port-forward liga ao s3.
+      S3_ENDPOINT: http://s3:8333
+      S3_BUCKET: reports
+      S3_ACCESS_KEY_ID: fullcycle
+      S3_SECRET_ACCESS_KEY: fullcycle-secret
+      PLAYWRIGHT_HTML_OPEN: never
+      HOME: /tmp
+    command: ["node", "e2e/support/port-forward.mjs"]
+    depends_on:
+      - web
+      - chat-api
+      - s3
 
   chat-api:
-    <<: *node-app
     build:
-      context: apps/chat-api
+      context: ./apps/chat-api
       dockerfile: Dockerfile.dev
-    working_dir: /home/node/app/apps/chat-api
+    init: true
+    volumes:
+      - .:/home/node/app
+    environment:
+      DATABASE_URL: postgres://chat:chat@postgres:5432/chat
+      TEST_DATABASE_URL: postgres://chat:chat@postgres:5432/chat_test
+      TEST_DATABASE_ADMIN_URL: postgres://postgres:postgres@postgres:5432/postgres
+      SESSION_COOKIE_NAME: fc_session
+      SESSION_TTL_DAYS: "30"
+      # Origem da web aceita no handshake do WebSocket.
+      WEB_ORIGIN: http://localhost:3000
+      # Eventos por Pessoa para a reconexão; os testes usam o banco lógico 1.
+      REDIS_URL: redis://redis:6379/0
+      TEST_REDIS_URL: redis://redis:6379/1
+      # Credencial de bot das rotas /v1/bot; segredo fixo, só de desenvolvimento, igual ao do agents.
+      CHAT_BOT_TOKEN: dev-chat-bot-token
+      # Credencial do Worker, aceita só na entrega e na falha do Relatório (spec da F14); segredo fixo,
+      # só de desenvolvimento, igual ao do worker.
+      CHAT_WORKER_TOKEN: dev-chat-worker-token
+      # Armazenamento do PDF do Relatório (spec da F14): a URL de download é assinada com o endereço
+      # que o navegador alcança; os testes da API baixam pelo endereço interno.
+      S3_ENDPOINT: http://s3:8333
+      S3_PUBLIC_ENDPOINT: http://localhost:8333
+      S3_BUCKET: reports
+      S3_ACCESS_KEY_ID: fullcycle
+      S3_SECRET_ACCESS_KEY: fullcycle-secret
     ports:
       - "3001:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      s3:
+        condition: service_started
+      # A API sobe mesmo com o Redis fora: a reconexão só passa a recarregar.
+      redis:
+        condition: service_started
+
+  # Serviço de agentes (Python + Google ADK). Fica parado, como web e chat-api.
+  agents:
+    build:
+      context: ./apps/agents
+      dockerfile: Dockerfile.dev
+    init: true
+    volumes:
+      - .:/home/app/repo
+    # GEMINI_API_KEY, fora do git. Sem o arquivo, o contêiner sobe e o agente não chama o modelo.
+    env_file:
+      - path: ./apps/agents/.env
+        required: false
     environment:
-      PORT: "3000"
-      DATABASE_URL: postgres://chat:chat@postgres:5432/chat
-      WEB_ORIGIN: http://localhost:3000
+      # Sessões do ADK no Banco dos agentes.
+      SESSION_SERVICE_URI: postgresql+asyncpg://agents:agents@postgres:5432/agents
+      # Registro de Agentes e Alembic, no mesmo banco (spec da F10, "Registro de Agentes").
+      DATABASE_URL: postgresql+asyncpg://agents:agents@postgres:5432/agents
+      # Credencial de serviço do BFF; segredo fixo, só de desenvolvimento, igual ao da web.
+      AGENTS_SERVICE_TOKEN: dev-agents-service-token
+      # O Agente age na Conversa como bot, pelas rotas /v1/bot da API do chat (ADR 0010), com a
+      # credencial de bot; segredo fixo, só de desenvolvimento, igual ao do chat-api.
+      CHAT_API_URL: http://chat-api:3000
+      CHAT_BOT_TOKEN: dev-chat-bot-token
+      # Limite de pedidos por Pessoa (spec da F11, "Rota de Pedido"); os testes de integração usam o
+      # banco lógico 2, e o 1 é dos testes da API do chat.
+      REDIS_URL: redis://redis:6379/0
+      TEST_REDIS_URL: redis://redis:6379/2
+      # Rotas genéricas e interface web do ADK, só no desenvolvimento.
+      ADK_DEV_ROUTES: "true"
+      # Banco dos testes de integração, recriado a cada execução pelo superusuário local.
+      TEST_DATABASE_URL: postgresql+asyncpg://agents:agents@postgres:5432/agents_test
+      TEST_DATABASE_ADMIN_URL: postgresql://postgres:postgres@postgres:5432/postgres
+      # Banco de negócio (spec da F13, "Ambiente de desenvolvimento"): a consulta usa o usuário só
+      # leitura (ADR 0013); só o script de carga usa o dono; os testes de integração, o business_test,
+      # criado pelo próprio teste como o agents_test.
+      BUSINESS_DATABASE_URL: postgresql+asyncpg://business_readonly:business_readonly@postgres:5432/business
+      BUSINESS_OWNER_DATABASE_URL: postgresql+asyncpg://business:business@postgres:5432/business
+      BUSINESS_TEST_DATABASE_URL: postgresql+asyncpg://business_readonly:business_readonly@postgres:5432/business_test
+      # Modelo dos Agentes (spec da F11, "Modelo de IA"). Este environment vence o env_file: para
+      # trocar, AGENT_MODEL=openai/<modelo> docker compose -f compose.yaml up -d agents.
+      AGENT_MODEL: ${AGENT_MODEL:-gemini-3.6-flash}
+      # Gemini pelo Google AI Studio (GEMINI_API_KEY), sem projeto do Google Cloud.
+      GOOGLE_GENAI_USE_ENTERPRISE: "false"
+      AGENTS_CLI_TELEMETRY: "0"
+      # Armazenamento do PDF do Relatório (spec da F14, "Ambiente de desenvolvimento"): os testes de
+      # integração do Worker rodam neste contêiner e gravam no S3 pelo endereço interno.
+      S3_ENDPOINT: http://s3:8333
+      S3_BUCKET: reports
+      S3_ACCESS_KEY_ID: fullcycle
+      S3_SECRET_ACCESS_KEY: fullcycle-secret
+    ports:
+      - "3002:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      # Sem o Redis, o Serviço de agentes sobe e recusa os Pedidos com agents_unavailable.
+      redis:
+        condition: service_started
+
+  # Worker de agentes (spec da F14, "Worker de agentes"; ADR 0006): a mesma imagem e o mesmo volume
+  # do agents, parado como os outros apps; roda com
+  # `docker compose -f compose.yaml exec worker uv run arq app.worker.WorkerSettings`. O .venv é o
+  # do volume, que o agents sincroniza na subida. Sem a chave do modelo (sem o env_file), sem a
+  # credencial de bot e sem as sessões do ADK: o Worker nunca chama o modelo.
+  worker:
+    build:
+      context: ./apps/agents
+      dockerfile: Dockerfile.dev
+    init: true
+    volumes:
+      - .:/home/app/repo
+    command: ["sh", "-c", "tail -f /dev/null"]
+    environment:
+      # A auditoria, no Banco dos agentes.
+      DATABASE_URL: postgresql+asyncpg://agents:agents@postgres:5432/agents
+      # A entrega e a falha do Relatório, com a credencial do Worker; segredo fixo, só de
+      # desenvolvimento, igual ao do chat-api.
+      CHAT_API_URL: http://chat-api:3000
+      CHAT_WORKER_TOKEN: dev-chat-worker-token
+      # A fila e a trava do Relatório, no Redis do Serviço de agentes.
+      REDIS_URL: redis://redis:6379/0
+      # O Banco de negócio pelo usuário só leitura (ADR 0013).
+      BUSINESS_DATABASE_URL: postgresql+asyncpg://business_readonly:business_readonly@postgres:5432/business
+      # O PDF, pelo endereço interno do S3; só no desenvolvimento, o Worker cria o bucket na subida.
+      S3_ENDPOINT: http://s3:8333
+      S3_BUCKET: reports
+      S3_ACCESS_KEY_ID: fullcycle
+      S3_SECRET_ACCESS_KEY: fullcycle-secret
+      S3_CREATE_BUCKET: "true"
+    depends_on:
+      # O .venv é o do agents: o worker sobe depois dele.
+      agents:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      s3:
+        condition: service_started
 
   postgres:
     image: postgres:18
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
+    volumes:
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+      - postgres-data:/var/lib/postgresql
     ports:
       - "5432:5432"
-    volumes:
-      # Na imagem 18 o volume é /var/lib/postgresql (PGDATA fica em 18/docker abaixo dele).
-      - postgres-data:/var/lib/postgresql
-      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      # Por TCP: durante o init o servidor temporário só escuta no socket, então
-      # o healthcheck só passa depois que o script de inicialização terminou.
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U chat -d chat"]
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
-      timeout: 3s
-      retries: 20
+      timeout: 5s
+      retries: 10
+
+  # Eventos por Pessoa para a reconexão do WebSocket (HLD 6.2).
+  redis:
+    image: redis:8
+    volumes:
+      - redis-data:/data
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Substituto local do armazenamento compatível com S3.
+  s3:
+    image: chrislusf/seaweedfs:4.52
+    command: ["mini", "-dir=/data"]
+    environment:
+      AWS_ACCESS_KEY_ID: fullcycle
+      AWS_SECRET_ACCESS_KEY: fullcycle-secret
+      S3_BUCKET: reports
+    volumes:
+      - s3-data:/data
+    ports:
+      - "8333:8333"
 
 volumes:
   postgres-data:
+  s3-data:
+  redis-data:
