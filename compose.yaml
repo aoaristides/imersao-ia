@@ -7,6 +7,7 @@ services:
       dockerfile: Dockerfile.dev
     # Init como PID 1: o sh do CMD ignora SIGTERM, e sem isso todo stop termina em kill (137).
     init: true
+    working_dir: /home/node/app/apps/web
     volumes:
       # Repositório inteiro: o file:../../packages/chat-events precisa resolver igual dentro e fora.
       - .:/home/node/app
