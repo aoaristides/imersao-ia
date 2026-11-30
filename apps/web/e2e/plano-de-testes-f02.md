@@ -1,0 +1,25 @@
+# Plano de testes da F02: Mensagens em canal público
+
+Spec: [spec.md](../../../docs/funcionalidades/02-mensagens-em-canal-publico/spec.md), "Decisões de teste". A
+spec é dona do que é coberto; este plano é dono dos passos de cada cenário. Semente:
+`e2e/seed.spec.ts`. Fixtures em `e2e/fixtures.ts`: `person`, `loggedInPage`, e as da F02:
+`publicChannel` (Canal `e2e-` só com a `person` como Membro; não se chama `channel` porque esse
+nome é uma opção embutida do Playwright), `createChannel` (outro Canal, com o sufixo que ordena por
+nome), `seedMessages` (Mensagens com datas conhecidas) e `createOtherPerson`.
+
+## Cenários da T02 (escritos)
+
+| Arquivo | Passos | Resultado esperado |
+| --- | --- | --- |
+| `conversa/abrir-canal-pela-barra-lateral.spec.ts` | Criar dois Canais; abrir a Home; clicar no segundo na barra lateral | Seção "Canais" com os dois em ordem alfabética, sem "Adicionar canal", Mensagens diretas nem Agentes; URL e título do segundo |
+| `conversa/abrir-canal-pelo-teclado.spec.ts` | Tab até o link do Canal; Enter | Abre o Canal |
+| `conversa/ler-as-mensagens-recentes.spec.ts` | Canal com Tópico e três Mensagens; abrir | Cabeçalho com nome e Tópico; Mensagens com autor, hora (14:10, fuso padrão) e texto; a última visível; foco na caixa |
+| `conversa/conversa-nao-encontrada.spec.ts` | Abrir um uuid inexistente e um endereço que não é uuid | "Conversa não encontrada"; "Voltar ao início" leva a `/` |
+| `conversa/enviar-mensagem.spec.ts` | Escrever, Shift+Enter, escrever, Enter; recarregar. Texto vazio | A Mensagem aparece com as duas linhas, a caixa esvazia e mantém o foco, e ela continua depois de recarregar; o botão fica desabilitado com o texto vazio |
+| `conversa/home-abre-o-primeiro-canal.spec.ts` | Dois Canais; abrir `/` | Vai ao primeiro por ordem alfabética |
+| `conversa/entrar-pelo-endereco-do-canal.spec.ts` | Sem Sessão, abrir `/conversas/<id>`; entrar | URL de Entrar com `?para=`; depois, o Canal |
+| `conversa/voltar-e-avancar.spec.ts` | Abrir um Canal; clicar no outro; voltar; avançar | O Canal da tela acompanha |
+| `conversa/envio-com-sessao-revogada.spec.ts` | Escrever; apagar as Sessões no banco; Enter | Vai a Entrar com o `?para=` da Conversa |
+| `acessibilidade/conversa-sem-violacoes.spec.ts` | axe na Conversa | Sem violações |
+
+A Home vazia segue provada por `login/entrar-ate-a-home.spec.ts`, da F01.

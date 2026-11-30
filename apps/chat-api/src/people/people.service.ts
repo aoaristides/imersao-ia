@@ -1,6 +1,7 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
 import type { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { Inject, Injectable } from '@nestjs/common';
+import { In } from 'typeorm';
 import { normalizeEmail } from '../common/normalize-email.js';
 import { EmailAlreadyRegisteredError } from './email-already-registered.error.js';
 import { PasswordHasher } from './password-hasher.js';
@@ -46,5 +47,15 @@ export class PeopleService {
 
   findById(id: string): Promise<Person | null> {
     return this.people.findOneBy({ id });
+  }
+
+  /** Os ids de todas as Pessoas. */
+  async listIds(): Promise<string[]> {
+    const people = await this.people.find({ select: { id: true } });
+    return people.map((person) => person.id);
+  }
+
+  findByIds(ids: string[]): Promise<Person[]> {
+    return ids.length === 0 ? Promise.resolve([]) : this.people.findBy({ id: In(ids) });
   }
 }

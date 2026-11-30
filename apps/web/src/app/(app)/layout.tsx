@@ -29,7 +29,7 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
       <BfcacheReload />
       <Rail person={result.person} />
       <Sidebar />
-      <main className="flex min-w-0 flex-1 items-center justify-center bg-surface">{children}</main>
+      <main className="flex min-w-0 flex-1 flex-col bg-surface">{children}</main>
     </div>
   );
 }
