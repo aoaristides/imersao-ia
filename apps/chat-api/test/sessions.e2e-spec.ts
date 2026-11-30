@@ -88,21 +88,52 @@ describe('Sessões', () => {
     it.each([
       ['e-mail fora do formato', { email: 'sem-arroba', password: 'x' }],
       ['senha vazia', { email: 'ana@teste.local', password: '' }],
-      [
-        'e-mail com 255 caracteres',
-        { email: tooLongEmail, password: 'x' },
-      ],
+      ['e-mail com 255 caracteres', { email: tooLongEmail, password: 'x' }],
       [
         'senha com 257 caracteres',
         { email: 'ana@teste.local', password: 'a'.repeat(257) },
       ],
-    ])('responde 400 validation_failed para entrada inválida: %s', async (_caso, body) => {
-      const response = await request(app.getHttpServer())
-        .post('/v1/sessions')
-        .send(body);
+    ])(
+      'responde 400 validation_failed para entrada inválida: %s',
+      async (_caso, body) => {
+        const response = await request(app.getHttpServer())
+          .post('/v1/sessions')
+          .send(body);
 
-      expect(response.status).toBe(400);
-      expect(response.body.code).toBe('validation_failed');
+        expect(response.status).toBe(400);
+        expect(response.body.code).toBe('validation_failed');
+      },
+    );
+  });
+
+  describe('DELETE /v1/sessions/current', () => {
+    it('responde 204 e apaga só a Sessão apresentada', async () => {
+      const person = await routes.createPerson();
+      const first = await routes.login(person.email, person.password);
+      const second = await routes.login(person.email, person.password);
+
+      const response = await request(app.getHttpServer())
+        .delete('/v1/sessions/current')
+        .set('Cookie', routes.cookieFor(first.token));
+
+      const firstAfter = await request(app.getHttpServer())
+        .get('/v1/sessions/current')
+        .set('Cookie', routes.cookieFor(first.token));
+      const secondAfter = await request(app.getHttpServer())
+        .get('/v1/sessions/current')
+        .set('Cookie', routes.cookieFor(second.token));
+      expect(response.status).toBe(204);
+      expect(firstAfter.status).toBe(401);
+      expect(secondAfter.status).toBe(200);
+    });
+
+    it('responde 401 unauthenticated ao sair sem Sessão', async () => {
+      const response = await request(app.getHttpServer()).delete(
+        '/v1/sessions/current',
+      );
+
+      expect(response.status).toBe(401);
+      expect(response.body.code).toBe('unauthenticated');
     });
   });
 

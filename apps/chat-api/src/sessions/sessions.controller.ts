@@ -1,6 +1,15 @@
-import { Body, Controller, Get, Inject, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { AuthGuard } from './auth.guard.js';
-import { CurrentPerson } from './current-person.decorator.js';
+import { CurrentPerson, CurrentSessionId } from './current-person.decorator.js';
 import { LoginDto } from './login.dto.js';
 import {
   SessionsService,
@@ -23,5 +32,12 @@ export class SessionsController {
   @UseGuards(AuthGuard)
   current(@CurrentPerson() person: SessionPerson): { person: SessionPerson } {
     return { person };
+  }
+
+  @Delete('current')
+  @HttpCode(204)
+  @UseGuards(AuthGuard)
+  logout(@CurrentSessionId() sessionId: string): Promise<void> {
+    return this.sessions.logout(sessionId);
   }
 }

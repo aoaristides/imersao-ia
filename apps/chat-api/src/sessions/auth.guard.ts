@@ -8,11 +8,14 @@ import { ConfigService } from '@nestjs/config';
 import { parseCookie } from 'cookie';
 import type { Request } from 'express';
 import type { Env } from '../config/env.schema.js';
-import { SessionsService, type SessionPerson } from './sessions.service.js';
+import {
+  SessionsService,
+  type AuthenticatedSession,
+} from './sessions.service.js';
 import { UnauthenticatedError } from './unauthenticated.error.js';
 
-/** Requisição que passou pelo `AuthGuard`, com a Pessoa da Sessão. */
-export type AuthenticatedRequest = Request & { person: SessionPerson };
+/** Requisição que passou pelo `AuthGuard`, com a Sessão e a Pessoa dela. */
+export type AuthenticatedRequest = Request & AuthenticatedSession;
 
 /**
  * Lê a Sessão do cookie, a mesma credencial que o BFF repassa, e põe a Pessoa na requisição.
@@ -33,7 +36,9 @@ export class AuthGuard implements CanActivate {
       throw new UnauthenticatedError();
     }
 
-    request.person = await this.sessions.authenticate(token);
+    const { sessionId, person } = await this.sessions.authenticate(token);
+    request.sessionId = sessionId;
+    request.person = person;
     return true;
   }
 }

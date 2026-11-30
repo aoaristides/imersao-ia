@@ -1,7 +1,6 @@
 import { House } from "lucide-react";
 import Link from "next/link";
-import { Avatar } from "@/app/components/ui/avatar";
-import { initials } from "@/app/utils/initials";
+import { UserMenu } from "@/app/components/user/user-menu";
 
 type RailProps = { person: { id: string; name: string } };
 
@@ -31,7 +30,7 @@ export function Rail({ person }: RailProps) {
         </li>
       </ul>
       <div className="mt-auto">
-        <Avatar personId={person.id} initials={initials(person.name)} label={person.name} />
+        <UserMenu person={person} />
       </div>
     </nav>
   );

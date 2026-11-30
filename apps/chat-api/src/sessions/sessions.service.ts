@@ -23,6 +23,12 @@ export interface SessionPerson {
   email: string;
 }
 
+/** A Sessão verificada: o id dela e a Pessoa. */
+export interface AuthenticatedSession {
+  sessionId: string;
+  person: SessionPerson;
+}
+
 export interface LoginResult {
   token: string;
   person: SessionPerson;
@@ -69,7 +75,7 @@ export class SessionsService {
   }
 
   /** Devolve a Pessoa da Sessão. Token desconhecido ou Sessão vencida é `unauthenticated`. */
-  async authenticate(token: string): Promise<SessionPerson> {
+  async authenticate(token: string): Promise<AuthenticatedSession> {
     const session = await this.sessions.findOneBy({
       tokenHash: hashToken(token),
     });
@@ -87,7 +93,12 @@ export class SessionsService {
       throw new UnauthenticatedError();
     }
     await this.renewIfDue(session.id, now);
-    return this.toSessionPerson(person);
+    return { sessionId: session.id, person: this.toSessionPerson(person) };
+  }
+
+  /** Sai: apaga a Sessão apresentada. As outras Sessões da Pessoa continuam valendo. */
+  async logout(sessionId: string): Promise<void> {
+    await this.sessions.delete({ id: sessionId });
   }
 
   /** Apaga todas as Sessões da Pessoa e devolve quantas eram. */

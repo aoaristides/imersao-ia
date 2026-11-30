@@ -27,3 +27,8 @@ export async function setSessionCookie(token: string): Promise<void> {
     maxAge: SESSION_COOKIE_MAX_AGE_SECONDS,
   });
 }
+
+/** Apaga o cookie de sessão, com os mesmos atributos com que foi gravado. */
+export async function clearSessionCookie(): Promise<void> {
+  (await cookies()).set(env.SESSION_COOKIE_NAME, "", { ...sessionCookieOptions(), maxAge: 0 });
+}
