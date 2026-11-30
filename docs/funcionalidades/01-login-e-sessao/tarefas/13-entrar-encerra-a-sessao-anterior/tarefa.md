@@ -1,6 +1,6 @@
 # 13: Entrar encerra a Sessão anterior
 
-**Status:** em andamento
+**Status:** concluída
 
 **O que construir:** quem entra num navegador que ainda tem o cookie de uma Sessão fica só com a
 Sessão nova: a anterior é encerrada no servidor. Hoje o login grava o cookie novo por cima do
@@ -18,10 +18,10 @@ cookie de outra Pessoa no mesmo navegador. Referências:
 
 **Bloqueada por:** 12 (Redefinir a senha sem corrida)
 
-- [ ] **CA1** · Quem entra com o cookie de uma Sessão válida no navegador fica com a Sessão nova, e
+- [x] **CA1** · Quem entra com o cookie de uma Sessão válida no navegador fica com a Sessão nova, e
   a anterior é apagada no servidor.
-- [ ] **CA2** · Quando o encerramento da Sessão anterior não é confirmado pela API, o login segue e
+- [x] **CA2** · Quando o encerramento da Sessão anterior não é confirmado pela API, o login segue e
   a Pessoa cai no destino.
-- [ ] **CA3** · O LLD, "Sessão e login" → "Entrar", registra o encerramento da Sessão anterior, de
+- [x] **CA3** · O LLD, "Sessão e login" → "Entrar", registra o encerramento da Sessão anterior, de
   melhor esforço.
-- [ ] **CA4** · A verificação completa da web passa no contêiner.
+- [x] **CA4** · A verificação completa da web passa no contêiner.
