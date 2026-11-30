@@ -1,0 +1,22 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "node"],
+  "rules": {
+    "typescript/no-explicit-any": "off",
+    "typescript/no-floating-promises": "error"
+  },
+  "env": {
+    "node": true
+  },
+  "overrides": [
+    {
+      // O ambiente é lido só pelo módulo de config (LLD, "Configuração").
+      "files": ["src/**/*.ts"],
+      "rules": { "node/no-process-env": "error" }
+    },
+    {
+      "files": ["src/config/**/*.ts"],
+      "rules": { "node/no-process-env": "off" }
+    }
+  ]
+}
