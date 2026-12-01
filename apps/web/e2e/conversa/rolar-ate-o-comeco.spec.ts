@@ -36,6 +36,8 @@ test("rolar até o topo carrega as anteriores sem mover a Mensagem visível, at�
 
   await expect(text("mensagem 70")).toBeAttached();
   await expect(region.getByRole("listitem")).toHaveCount(100);
+  // Carregar as anteriores não é Mensagem nova: a pílula não aparece.
+  await expect(page.getByRole("button", { name: "Novas mensagens" })).toHaveCount(0);
   const topAfter = await text("mensagem 72").evaluate((element) => element.closest("li")!.getBoundingClientRect().top);
   expect(Math.abs(topAfter - topBefore)).toBeLessThanOrEqual(2);
 
