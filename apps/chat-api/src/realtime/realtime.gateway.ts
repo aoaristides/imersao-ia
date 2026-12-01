@@ -13,6 +13,7 @@ import { ConversationNotFoundError } from '../conversations/conversation-not-fou
 import { ConversationsService } from '../conversations/conversations.service.js';
 import { SessionsService } from '../sessions/sessions.service.js';
 import { UnauthenticatedError } from '../sessions/unauthenticated.error.js';
+import { EventsStore, parseCursor } from './events.store.js';
 import { SESSION_RECHECK_INTERVAL_MS } from './realtime-values.js';
 import { SocketAuthMiddleware } from './socket-auth.middleware.js';
 import {
@@ -55,6 +56,7 @@ export class RealtimeGateway
     private readonly conversations: ConversationsService,
     @Inject(SessionsService)
     private readonly sessions: SessionsService,
+    @Inject(EventsStore) private readonly events: EventsStore,
   ) {}
 
   afterInit(server: RealtimeServer): void {
@@ -120,8 +122,8 @@ export class RealtimeGateway
 
   /**
    * O socket entra na sala da Pessoa (todas as abas) e na da Sessão (esta aba), e só então recebe
-   * o `sync`: a sala já está ativa quando o cliente é mandado recarregar. Sem Redis, o cursor é
-   * nulo e o `reset` é sempre verdadeiro (a tarefa 07 passa o cursor e restringe o `reset`).
+   * os eventos reenviados e o `sync`: a sala já está ativa quando o cliente é mandado recarregar, e
+   * a ordem é sempre salas, reenvio, `sync` (spec da F03, "Eventos por Pessoa e reconexão").
    */
   async handleConnection(client: RealtimeSocket): Promise<void> {
     await client.join([
@@ -135,7 +137,44 @@ export class RealtimeGateway
       client.disconnect(true);
       return;
     }
-    client.emit('sync', { cursor: null, reset: true });
+    await this.recover(client);
+  }
+
+  /**
+   * Reenvia os eventos depois do cursor que a aba mandou no `auth`, em ordem, e emite o `sync`.
+   * `reset` é verdadeiro sem cursor (primeira conexão da aba), com o cursor perdido ou com um
+   * cursor anterior a um evento que a Pessoa perdeu por falha do Redis (de qualquer aba). Com o Redis fora, o `sync` leva cursor nulo e
+   * `reset` verdadeiro.
+   */
+  private async recover(client: RealtimeSocket): Promise<void> {
+    const personId = client.data.person.id;
+    const cursor = parseCursor(
+      (client.handshake.auth as { cursor?: unknown } | undefined)?.cursor,
+    );
+    try {
+      if (cursor === undefined) {
+        const current = await this.events.currentCursor(personId);
+        client.emit('sync', { cursor: current, reset: true });
+        return;
+      }
+      const read = await this.events.readSince(personId, cursor);
+      const reset = read.lost;
+      if (!reset) {
+        for (const { eventId, event } of read.events) {
+          client.emit('message.created', {
+            event_id: eventId,
+            message: event.message,
+          });
+        }
+      }
+      client.emit('sync', { cursor: read.cursor, reset });
+    } catch (error) {
+      this.logger.error(
+        'Falha ao ler os eventos da Pessoa no Redis; a aba vai recarregar.',
+        error instanceof Error ? error.stack : String(error),
+      );
+      client.emit('sync', { cursor: null, reset: true });
+    }
   }
 
   /**

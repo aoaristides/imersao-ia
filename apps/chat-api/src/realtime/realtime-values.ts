@@ -12,3 +12,9 @@ export const PING_TIMEOUT_MS = 5_000;
  * derrubar a aba. Constante, sem variável de ambiente.
  */
 export const SESSION_RECHECK_INTERVAL_MS = 60_000;
+
+/**
+ * Retenção dos eventos de reconexão (LLD, "Valores e configuração"; PRD da F03, história 5): cada
+ * gravação no stream da Pessoa corta o que é mais velho que isto. Constante.
+ */
+export const EVENTS_RETENTION_MS = 5 * 60_000;

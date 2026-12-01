@@ -15,7 +15,13 @@ histórias"). **Situação: atendido, nota 100.**
 | Nota | **100** |
 | Auditorias aprovadas | 24, nenhuma reprovada |
 
-Relatório completo: [capturas/lighthouse-conversa.html](capturas/lighthouse-conversa.html).
+Captura do relatório: [capturas/lighthouse-conversa.png](capturas/lighthouse-conversa.png). O
+relatório HTML completo saiu da pasta (só Markdown e imagem moram aqui). As 24 auditorias aprovadas
+foram: `aria-allowed-attr`, `aria-allowed-role`, `aria-conditional-attr`, `aria-deprecated-role`,
+`aria-hidden-body`, `aria-hidden-focus`, `aria-prohibited-attr`, `aria-required-attr`,
+`aria-roles`, `aria-valid-attr-value`, `aria-valid-attr`, `button-name`, `color-contrast`,
+`document-title`, `heading-order`, `html-has-lang`, `html-lang-valid`, `label`, `link-name`,
+`list`, `listitem`, `meta-viewport`, `tabindex` e `target-size`.
 
 ## Como foi rodado
 

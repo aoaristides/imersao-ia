@@ -1,6 +1,6 @@
 # LLD — Full Cycle Chat
 
-2026-11-30 · Luiz Carlos · Status: rascunho · HLD: [hld.md](hld.md)
+2026-12-01 · Luiz Carlos · Status: rascunho · HLD: [hld.md](hld.md)
 
 **Onde mora cada fato**
 
@@ -136,9 +136,9 @@ Situação: "Eventos por pessoa (Redis)" e "Contadores (Redis)" `existem`, e o S
 | Operação | Recebe | Devolve | Garante |
 | --- | --- | --- | --- |
 | Guardar evento | Pessoa e evento | Identificador crescente por pessoa | A ordem dos identificadores é a ordem dos eventos daquela pessoa; cada gravação corta os eventos mais velhos que a `retenção dos eventos de reconexão` |
-| Ler desde | Pessoa e último identificador confirmado | Os eventos seguintes, ou "perdido" | "Perdido" quando o corte pode ter apagado algum evento posterior ao identificador (há eventos mais novos e o primeiro que sobrou é posterior a ele), ou quando o Redis perdeu os dados desde que o identificador foi entregue; o cliente então recarrega pelo histórico |
+| Ler desde | Pessoa e último identificador confirmado | Os eventos seguintes, ou "perdido" | "Perdido" quando o corte pode ter apagado algum evento posterior ao identificador (há eventos mais novos e o primeiro que sobrou é posterior a ele), ou quando o Redis perdeu os dados desde que o identificador foi entregue, ou quando a pessoa perdeu um evento por falha do Redis depois de o identificador ser gerado; o cliente então recarrega pelo histórico. O identificador `0-0` (o de quem conectou com o stream vazio) é a exceção da regra do primeiro evento: o corte só aparece quando entraram mais eventos do que sobraram, e a ausência do campo que conta as entradas (Redis anterior ao 7) conta como "perdido" |
 
-Um stream por Pessoa, com a época que denuncia a perda dos dados. O mecanismo e a ordem da conexão estão na [spec da F03](funcionalidades/03-tempo-real/spec.md), seção "Eventos por Pessoa e reconexão".
+Um stream por Pessoa, com a época que denuncia a perda dos dados. Quando a gravação falha por causa do Redis, a API guarda na memória do processo o instante da perda de cada membro, e toda reconexão dele (de qualquer aba) com identificador anterior a esse instante é "perdida"; a marca expira depois da `retenção dos eventos de reconexão`, e um reinício da API a perde. O Redis tem de ser da versão 7 ou mais nova: a época usa `SET ... NX GET`, a leitura usa o intervalo exclusivo do `XRANGE` e o corte é detectado pelo `entries-added` do `XINFO STREAM`. O mecanismo e a ordem da conexão estão na [spec da F03](funcionalidades/03-tempo-real/spec.md), seção "Eventos por Pessoa e reconexão".
 
 **Contadores (Redis)** — usados pelo Serviço de agentes (HLD 6.3), para o limite de pedidos. O
 teto de custo é por Pedido, dentro do processo, e não passa pelo Redis ("Valores e configuração",

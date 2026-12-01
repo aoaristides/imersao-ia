@@ -4,6 +4,7 @@ import type { ClientToServerEvents, MessageCreatedEvent, ServerToClientEvents, S
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import type { Message } from "@/app/services/chat-api";
+import { createEventSequencer, type EventSequencer } from "@/app/utils/event-cursor";
 import { messageFromPayload } from "@/app/utils/message-event";
 import { bindConnection, type ConnectionSocket, type RealtimeState } from "@/app/utils/realtime-connection";
 import { rememberMessage } from "@/app/utils/recent-messages";
@@ -52,6 +53,29 @@ export function RealtimeProvider({ chatApiUrl, children }: RealtimeProviderProps
   const socketRef = useRef<RealtimeSocket | null>(null);
   const [state, setState] = useState<RealtimeState>("connecting");
 
+  // Os assinantes e o buffer moram em refs: mudar um deles não renderiza o provedor de novo.
+  const handlersRef = useRef(new Set<RealtimeHandlers>());
+  const recentRef = useRef(new Map<string, Message[]>());
+
+  // A ordem dos eventos e o cursor desta aba, em memória: ao reconectar, o cursor vai no handshake
+  // e a API reenvia o que veio depois dele. Nasce na primeira chamada e fica pela vida da aba.
+  const sequencerRef = useRef<EventSequencer<MessageCreatedEvent> | null>(null);
+  const getSequencer = useCallback((): EventSequencer<MessageCreatedEvent> => {
+    if (!sequencerRef.current) {
+      sequencerRef.current = createEventSequencer<MessageCreatedEvent>(({ message: payload }) => {
+        const message = messageFromPayload(payload);
+        recentRef.current.set(
+          message.conversationId,
+          rememberMessage(recentRef.current.get(message.conversationId) ?? [], message),
+        );
+        for (const handlers of [...handlersRef.current]) {
+          handlers.onMessage?.(message);
+        }
+      });
+    }
+    return sequencerRef.current;
+  }, []);
+
   // O socket nasce só no cliente (nunca na renderização no servidor), na primeira chamada.
   const getSocket = useCallback((): RealtimeSocket => {
     if (!socketRef.current) {
@@ -59,10 +83,15 @@ export function RealtimeProvider({ chatApiUrl, children }: RealtimeProviderProps
         transports: ["websocket"],
         withCredentials: true,
         autoConnect: false,
+        // Função: o Socket.IO a lê a cada tentativa de conexão, com o cursor do momento.
+        auth: (send) => {
+          const cursor = getSequencer().cursor();
+          send(cursor ? { cursor } : {});
+        },
       });
     }
     return socketRef.current;
-  }, [chatApiUrl]);
+  }, [chatApiUrl, getSequencer]);
 
   useEffect(() => {
     return bindConnection(getSocket() as unknown as ConnectionSocket, {
@@ -76,36 +105,29 @@ export function RealtimeProvider({ chatApiUrl, children }: RealtimeProviderProps
     });
   }, [getSocket]);
 
-  // Os assinantes e o buffer moram em refs: mudar um deles não renderiza o provedor de novo.
-  const handlersRef = useRef(new Set<RealtimeHandlers>());
-  const recentRef = useRef(new Map<string, Message[]>());
-
   // Um listener por evento e por socket, para o buffer guardar toda Mensagem recebida desde a
-  // conexão, mesmo sem Conversa aberta que a mostre.
+  // conexão, mesmo sem Conversa aberta que a mostre. Até o `sync`, os eventos esperam no
+  // sequenciador; o `sync` os aplica em ordem e só depois avisa as telas.
   useEffect(() => {
     const socket = getSocket();
-    const onMessageCreated = ({ message: payload }: MessageCreatedEvent) => {
-      const message = messageFromPayload(payload);
-      recentRef.current.set(
-        message.conversationId,
-        rememberMessage(recentRef.current.get(message.conversationId) ?? [], message),
-      );
-      for (const handlers of [...handlersRef.current]) {
-        handlers.onMessage?.(message);
-      }
-    };
+    const sequencer = getSequencer();
+    const onMessageCreated = (event: MessageCreatedEvent) => sequencer.receive(event);
     const onSyncEvent = (event: SyncEvent) => {
+      sequencer.sync(event);
       for (const handlers of [...handlersRef.current]) {
         handlers.onSync?.(event);
       }
     };
+    const onDisconnect = () => sequencer.disconnect();
     socket.on("message.created", onMessageCreated);
     socket.on("sync", onSyncEvent);
+    socket.on("disconnect", onDisconnect);
     return () => {
       socket.off("message.created", onMessageCreated);
       socket.off("sync", onSyncEvent);
+      socket.off("disconnect", onDisconnect);
     };
-  }, [getSocket]);
+  }, [getSocket, getSequencer]);
 
   const subscribe = useCallback<RealtimeContextValue["subscribe"]>((handlers) => {
     handlersRef.current.add(handlers);
