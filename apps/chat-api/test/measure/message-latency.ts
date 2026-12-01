@@ -37,7 +37,8 @@ function summarize(label: string, values: number[]): void {
 
 /**
  * Medição do CA8 da F03-T02: 50 sockets de Pessoas diferentes num Canal, 200 Mensagens enviadas
- * pelo REST, uma por vez. Registra, em cada socket, quando o `message.created` chegou. Não faz
+ * pelo REST, uma por vez. Registra, em cada socket, quando o `message.created` chegou (a chegada
+ * ao socket, sem a renderização da tela). Não faz
  * parte das suítes: roda com `pnpm measure:latency` e o resultado vai para `medicao-p95.md`.
  */
 describe('Latência do message.created', () => {
@@ -51,7 +52,7 @@ describe('Latência do message.created', () => {
     await listening.app.close();
   });
 
-  it('mede o p95 entre a resposta do envio e a chegada em cada socket', async () => {
+  it('mede o p95 do início do envio à chegada em cada socket', async () => {
     const auth = authRoutes(listening.app);
     const channels = conversationRoutes(listening.app);
     const realtime = realtimeRoutes(listening);
@@ -116,13 +117,21 @@ describe('Latência do message.created', () => {
       `Chegadas: ${sentToLastArrival.length} de ${expected} (faltaram ${missing})`,
     );
     summarize('Do início do envio à chegada (teto)', sentToLastArrival);
-    summarize('Da resposta do envio à chegada (negativo: chegou antes)', afterResponse);
-    const p95 = percentile([...afterResponse].sort((a, b) => a - b), 0.95);
+    summarize(
+      'Da resposta do envio à chegada (negativo: o evento sai antes da resposta HTTP)',
+      afterResponse,
+    );
+    const ceilingP95 = percentile(
+      [...sentToLastArrival].sort((a, b) => a - b),
+      0.95,
+    );
     console.log(
-      `p95 da resposta à chegada: ${p95.toFixed(2)} ms; critério: até ${CRITERION_MS} ms`,
+      `p95 do início do envio à chegada (teto): ${ceilingP95.toFixed(2)} ms; critério: até ${CRITERION_MS} ms`,
     );
 
+    // "Resposta → chegada" sai negativa por construção (a publicação vem antes da resposta HTTP),
+    // então o critério é afirmado sobre o teto "início do envio → chegada".
     expect(missing).toBe(0);
-    expect(p95).toBeLessThanOrEqual(CRITERION_MS);
+    expect(ceilingP95).toBeLessThanOrEqual(CRITERION_MS);
   });
 });

@@ -36,3 +36,5 @@ Conversa, aparecem também as que chegaram enquanto o servidor lia o histórico.
   por outra aba da mesma Pessoa aparecendo uma vez só.
 - [x] **CA8** · A medição do p95 entre a resposta do envio e a chegada do `message.created`, com 50
   sockets e 200 Mensagens, está em `medicao-p95.md` nesta pasta, com o critério do PRD (até 1 s).
+  Desvio: o evento sai antes da resposta HTTP, então "resposta → chegada" é negativo; o critério é
+  afirmado sobre o teto "início do envio → chegada" (explicado no `medicao-p95.md`).

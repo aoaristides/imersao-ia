@@ -83,7 +83,7 @@ export class MessagesService {
    * unicidade (`author_id`, `client_id`), e dois envios simultâneos gravam uma linha só. O mesmo
    * `client_id` em outra Conversa é recusado, sem gravar (LLD, "Concorrência e idempotência").
    */
-  async send(
+  async record(
     conversationId: string,
     author: { id: string; name: string },
     input: SendMessageInput,
@@ -117,7 +117,7 @@ export class MessagesService {
   }
 
   /**
-   * O envio da Pessoa: grava pelo `send` (cada instrução é confirmada ao terminar, sem transação
+   * O envio da Pessoa: grava pelo `record` (cada instrução é confirmada ao terminar, sem transação
    * em volta) e só depois publica `message.created` para os Membros, e só se a Mensagem foi gravada
    * agora: o reenvio do mesmo `client_id` não publica. A publicação não derruba o envio: a
    * Mensagem já está gravada, então uma falha ao ler os Membros ou emitir só vai para o log (a
@@ -128,7 +128,11 @@ export class MessagesService {
     author: { id: string; name: string },
     input: SendMessageInput,
   ): Promise<MessageResponse> {
-    const { message, created } = await this.send(conversationId, author, input);
+    const { message, created } = await this.record(
+      conversationId,
+      author,
+      input,
+    );
     if (created) {
       await this.publishCreated(message);
     }
