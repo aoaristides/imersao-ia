@@ -26,9 +26,9 @@ export interface MessageCreatedEvent {
   message: MessagePayload;
 }
 
-/** `sync`: o cursor atual e se o cliente deve recarregar tudo (`reset`). */
+/** `sync`: o cursor atual (nulo enquanto não há Redis) e se o cliente deve recarregar tudo (`reset`). */
 export interface SyncEvent {
-  cursor: string;
+  cursor: string | null;
   reset: boolean;
 }
 

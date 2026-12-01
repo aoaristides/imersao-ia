@@ -52,6 +52,14 @@ export class ConversationsService {
       .getMany();
   }
 
+  /** Os ids de todos os Membros da Conversa, numa consulta só. */
+  async listMemberIds(conversationId: string): Promise<string[]> {
+    const members = await this.txHost.tx
+      .getRepository(ConversationMember)
+      .find({ select: { personId: true }, where: { conversationId } });
+    return members.map((member) => member.personId);
+  }
+
   /**
    * "Conversa da qual a Pessoa é Membro": a Conversa, ou `conversation_not_found` para id
    * malformado, inexistente ou sem participação. Toda rota e todo service que recebe um id de

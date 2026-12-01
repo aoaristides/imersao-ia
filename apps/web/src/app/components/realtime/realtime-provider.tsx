@@ -1,9 +1,12 @@
 "use client";
 
-import type { ClientToServerEvents, ServerToClientEvents } from "chat-events";
+import type { ClientToServerEvents, MessageCreatedEvent, ServerToClientEvents, SyncEvent } from "chat-events";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
+import type { Message } from "@/app/services/chat-api";
+import { messageFromPayload } from "@/app/utils/message-event";
 import { bindConnection, type ConnectionSocket, type RealtimeState } from "@/app/utils/realtime-connection";
+import { rememberMessage } from "@/app/utils/recent-messages";
 import { sessionExpiredPathFor } from "@/app/utils/return-path";
 
 export type RealtimeSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
@@ -18,11 +21,18 @@ type RealtimeContextValue = {
    * efeito ou de um manipulador, nunca durante a renderização.
    */
   getSocket: () => RealtimeSocket;
-  /** Assina um evento da API. Devolve a função que cancela a assinatura. */
-  subscribe: <E extends keyof ServerToClientEvents>(
-    event: E,
-    handler: ServerToClientEvents[E],
-  ) => () => void;
+  /**
+   * Assina os eventos que as telas aplicam: a Mensagem criada (já na forma do web) e o `sync`.
+   * Devolve a função que cancela a assinatura.
+   */
+  subscribe: (handlers: RealtimeHandlers) => () => void;
+  /** As últimas Mensagens recebidas nesta aba para a Conversa, em ordem de id (até 100). */
+  recentMessages: (conversationId: string) => Message[];
+};
+
+export type RealtimeHandlers = {
+  onMessage?: (message: Message) => void;
+  onSync?: (event: SyncEvent) => void;
 };
 
 const RealtimeContext = createContext<RealtimeContextValue | null>(null);
@@ -66,22 +76,52 @@ export function RealtimeProvider({ chatApiUrl, children }: RealtimeProviderProps
     });
   }, [getSocket]);
 
-  const subscribe = useCallback<RealtimeContextValue["subscribe"]>(
-    (event, handler) => {
-      // O tipo de `on` não aceita o evento genérico; o par evento/handler já vem garantido pela assinatura.
-      const untyped = getSocket() as unknown as Socket;
-      const listener = handler as (...args: unknown[]) => void;
-      untyped.on(event as string, listener);
-      return () => {
-        untyped.off(event as string, listener);
-      };
-    },
-    [getSocket],
+  // Os assinantes e o buffer moram em refs: mudar um deles não renderiza o provedor de novo.
+  const handlersRef = useRef(new Set<RealtimeHandlers>());
+  const recentRef = useRef(new Map<string, Message[]>());
+
+  // Um listener por evento e por socket, para o buffer guardar toda Mensagem recebida desde a
+  // conexão, mesmo sem Conversa aberta que a mostre.
+  useEffect(() => {
+    const socket = getSocket();
+    const onMessageCreated = ({ message: payload }: MessageCreatedEvent) => {
+      const message = messageFromPayload(payload);
+      recentRef.current.set(
+        message.conversationId,
+        rememberMessage(recentRef.current.get(message.conversationId) ?? [], message),
+      );
+      for (const handlers of [...handlersRef.current]) {
+        handlers.onMessage?.(message);
+      }
+    };
+    const onSyncEvent = (event: SyncEvent) => {
+      for (const handlers of [...handlersRef.current]) {
+        handlers.onSync?.(event);
+      }
+    };
+    socket.on("message.created", onMessageCreated);
+    socket.on("sync", onSyncEvent);
+    return () => {
+      socket.off("message.created", onMessageCreated);
+      socket.off("sync", onSyncEvent);
+    };
+  }, [getSocket]);
+
+  const subscribe = useCallback<RealtimeContextValue["subscribe"]>((handlers) => {
+    handlersRef.current.add(handlers);
+    return () => {
+      handlersRef.current.delete(handlers);
+    };
+  }, []);
+
+  const recentMessages = useCallback(
+    (conversationId: string) => recentRef.current.get(conversationId) ?? [],
+    [],
   );
 
   const value = useMemo<RealtimeContextValue>(
-    () => ({ state, getSocket, subscribe }),
-    [state, getSocket, subscribe],
+    () => ({ state, getSocket, subscribe, recentMessages }),
+    [state, getSocket, subscribe, recentMessages],
   );
 
   return (

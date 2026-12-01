@@ -1,9 +1,10 @@
 import { randomUUIDv7 } from 'node:crypto';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import type { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConversationsService } from '../conversations/conversations.service.js';
 import { PeopleService } from '../people/people.service.js';
+import { RealtimePublisher } from '../realtime/realtime.publisher.js';
 import { LessThan } from 'typeorm';
 import { ClientIdInOtherConversationError } from './client-id-in-other-conversation.error.js';
 import { Message } from './message.entity.js';
@@ -20,10 +21,19 @@ export interface SendMessageInput {
   body: string;
 }
 
+/** A Mensagem gravada e se foi gravada por esta chamada (e não por um envio anterior). */
+export interface SentMessage {
+  message: MessageResponse;
+  created: boolean;
+}
+
 /** Histórico e envio de Mensagens; os dois passam pela conferência de acesso. */
 @Injectable()
 export class MessagesService {
+  private readonly logger = new Logger(MessagesService.name);
+
   constructor(
+    @Inject(RealtimePublisher) private readonly publisher: RealtimePublisher,
     @Inject(TransactionHost)
     private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
     @Inject(ConversationsService)
@@ -77,12 +87,14 @@ export class MessagesService {
     conversationId: string,
     author: { id: string; name: string },
     input: SendMessageInput,
-  ): Promise<MessageResponse> {
+  ): Promise<SentMessage> {
     await this.conversations.getForMember(conversationId, author.id);
 
     const messages = this.txHost.tx.getRepository(Message);
     // Fora do `save`, o `@BeforeInsert` não roda: o id UUID v7 vem daqui.
-    await messages
+    // O `RETURNING` só traz linha quando o insert gravou: no conflito ignorado vem vazio, e é isso
+    // que diz, sem corrida, se esta chamada gravou a Mensagem agora.
+    const inserted = await messages
       .createQueryBuilder()
       .insert()
       .values({
@@ -92,14 +104,49 @@ export class MessagesService {
         clientId: input.clientId,
         body: input.body,
       })
+      .returning('id')
       .orIgnore()
       .execute();
+    const created = (inserted.raw as unknown[]).length > 0;
 
     const message = await this.findStored(author.id, input.clientId);
     if (message.conversationId !== conversationId) {
       throw new ClientIdInOtherConversationError();
     }
-    return toMessageResponse(message, author);
+    return { message: toMessageResponse(message, author), created };
+  }
+
+  /**
+   * O envio da Pessoa: grava pelo `send` (cada instrução é confirmada ao terminar, sem transação
+   * em volta) e só depois publica `message.created` para os Membros, e só se a Mensagem foi gravada
+   * agora: o reenvio do mesmo `client_id` não publica. A publicação não derruba o envio: a
+   * Mensagem já está gravada, então uma falha ao ler os Membros ou emitir só vai para o log (a
+   * perda do evento é aceita, spec da F03, "Perda aceita").
+   */
+  async sendMessage(
+    conversationId: string,
+    author: { id: string; name: string },
+    input: SendMessageInput,
+  ): Promise<MessageResponse> {
+    const { message, created } = await this.send(conversationId, author, input);
+    if (created) {
+      await this.publishCreated(message);
+    }
+    return message;
+  }
+
+  private async publishCreated(message: MessageResponse): Promise<void> {
+    try {
+      const memberIds = await this.conversations.listMemberIds(
+        message.conversation_id,
+      );
+      this.publisher.messageCreated(memberIds, message);
+    } catch (error) {
+      this.logger.error(
+        `Falha ao publicar message.created da Mensagem ${message.id}.`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
   }
 
   /** A Mensagem que o autor já gravou com esse `client_id`. */
