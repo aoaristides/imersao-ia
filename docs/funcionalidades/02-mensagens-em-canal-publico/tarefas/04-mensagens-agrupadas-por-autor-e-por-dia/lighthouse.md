@@ -1,20 +1,38 @@
 # Lighthouse da Conversa (F02-T04)
 
 **Critério:** nota 100 de Acessibilidade do Lighthouse na Conversa (PRD da F02, "Todas as
-histórias"). **Situação: pendente.**
+histórias"). **Situação: atendido, nota 100.**
 
-O Lighthouse não está instalado nos contêineres do projeto, e instalá-lo é baixar um pacote, o
-que não foi autorizado. Por isso a nota não foi medida nesta execução.
+## Resultado
 
-## O que já está provado
+| Item | Valor |
+| --- | --- |
+| Data | 2026-12-01 |
+| Lighthouse | 12.8.2, pela linha de comando (`npx lighthouse@12`), no contêiner `e2e` |
+| Navegador | Chromium do Playwright do contêiner, sem interface |
+| Modo | desktop (`--preset=desktop`), só a categoria Acessibilidade |
+| Página | `http://localhost:3000/conversas/<id>` de um Canal `e2e-`, com a Pessoa de teste logada |
+| Nota | **100** |
+| Auditorias aprovadas | 24, nenhuma reprovada |
+
+Relatório completo: [capturas/lighthouse-conversa.html](capturas/lighthouse-conversa.html).
+
+## Como foi rodado
+
+1. Um teste temporário do Playwright, fora do repositório, criou a Pessoa de teste e um Canal
+   `e2e-` com uma Mensagem de outra Pessoa "Ontem" e, "Hoje", duas seguidas da Pessoa (a segunda
+   com link) e uma da outra Pessoa. Assim aparecem os dois divisores, a forma completa e a
+   compacta. O teste entrou pelo formulário e guardou os cookies da Sessão.
+2. Um Chromium aberto pelo Playwright, com a porta de depuração 9222, recebeu esses cookies e
+   abriu a Conversa.
+3. O Lighthouse se ligou a esse navegador (`--port=9222`) e auditou a URL da Conversa. A URL final
+   do relatório é a da Conversa, e não `/entrar`.
+
+O cookie mandado por `--extra-headers` não serve: a página carrega, mas as chamadas do navegador à
+API do chat saem sem ele, e a web leva a Pessoa para `/entrar`. A primeira execução, feita assim,
+auditou a tela Entrar e foi descartada.
+
+## O que também prova
 
 `e2e/acessibilidade/conversa-sem-violacoes.spec.ts` roda o axe na Conversa, com divisor de dia, e
-passa sem violações. O axe é o motor das auditorias de acessibilidade do Lighthouse, mas isso não
-substitui a nota.
-
-## Roteiro manual, para quem fecha o CA7
-
-1. Subir o ambiente, entrar e abrir um Canal com Mensagens de "Ontem" e "Hoje", duas seguidas do
-   mesmo autor e uma com link.
-2. No Chrome DevTools, aba Lighthouse, categoria Acessibilidade, modo desktop.
-3. Registrar aqui a nota e as auditorias reprovadas, se houver.
+passa sem violações.
