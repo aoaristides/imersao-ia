@@ -83,9 +83,12 @@ export async function logout(sessionToken: string): Promise<boolean> {
   return response?.status === 204;
 }
 
+/** Os tipos de Conversa que a web mostra: o Canal público e o Canal privado. */
+export type ConversationKind = "public_channel" | "private_channel";
+
 export type Conversation = {
   id: string;
-  kind: string;
+  kind: ConversationKind;
   name: string | null;
   topic: string | null;
   memberCount: number;
@@ -94,7 +97,7 @@ export type Conversation = {
 /** A Conversa como a API a mostra (`snake_case`). */
 type ApiConversation = {
   id: string;
-  kind: string;
+  kind: ConversationKind;
   name: string | null;
   topic: string | null;
   member_count: number;
@@ -197,18 +200,18 @@ export type CreateChannelResult =
   | { status: "failure" };
 
 /**
- * Cria um Canal público: `POST /v1/conversations`. O `client_id` vem do cliente: o reenvio dele
- * devolve o Canal já criado, e não outro.
+ * Cria um Canal, público ou privado: `POST /v1/conversations`. O `client_id` vem do cliente: o
+ * reenvio dele devolve o Canal já criado, e não outro.
  */
 export async function createChannel(
   sessionToken: string,
-  input: { name: string; topic: string; clientId: string },
+  input: { name: string; topic: string; clientId: string; isPrivate: boolean },
 ): Promise<CreateChannelResult> {
   const response = await request("/v1/conversations", {
     method: "POST",
     headers: { ...authHeaders(sessionToken), "Content-Type": "application/json" },
     body: JSON.stringify({
-      kind: "public_channel",
+      kind: input.isPrivate ? "private_channel" : "public_channel",
       name: input.name,
       topic: input.topic,
       client_id: input.clientId,

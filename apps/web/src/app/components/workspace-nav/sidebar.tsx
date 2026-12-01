@@ -26,7 +26,7 @@ async function SidebarChannels() {
       <ul className="space-y-px">
         {result.conversations.map((channel) => (
           <li key={channel.id}>
-            <SidebarRow href={`/conversas/${channel.id}`} name={channel.name ?? ""} />
+            <SidebarRow href={`/conversas/${channel.id}`} name={channel.name ?? ""} kind={channel.kind} />
           </li>
         ))}
         <li>

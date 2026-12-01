@@ -39,6 +39,7 @@ async function ConversationHistory({ conversation, token }: ConversationHistoryP
     <ConversationPanel
       key={conversation.id}
       conversationId={conversation.id}
+      channelKind={conversation.kind}
       channelName={conversation.name ?? ""}
       topic={conversation.topic}
       firstPage={history.page}

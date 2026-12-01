@@ -7,10 +7,11 @@ import { TypingIndicator } from "@/app/components/conversation/typing-indicator"
 import { useMessageHistory } from "@/app/hooks/use-message-history";
 import { usePendingMessages } from "@/app/hooks/use-pending-messages";
 import { useOpenConversation, useTypingAnnouncer, useTypingPeople } from "@/app/hooks/use-typing";
-import type { Message, MessageAuthor, MessagePage } from "@/app/services/chat-api";
+import type { ConversationKind, Message, MessageAuthor, MessagePage } from "@/app/services/chat-api";
 
 type ConversationPanelProps = {
   conversationId: string;
+  channelKind: ConversationKind;
   channelName: string;
   topic: string | null;
   firstPage: MessagePage;
@@ -23,6 +24,7 @@ type ConversationPanelProps = {
 /** A parte viva da Conversa: o histórico no cache do SWR, as Mensagens pendentes e a caixa de mensagem. */
 export function ConversationPanel({
   conversationId,
+  channelKind,
   channelName,
   topic,
   firstPage,
@@ -56,6 +58,7 @@ export function ConversationPanel({
     <>
       <MessageHistory
         authorId={author.id}
+        channelKind={channelKind}
         channelName={channelName}
         topic={topic}
         messages={messages}

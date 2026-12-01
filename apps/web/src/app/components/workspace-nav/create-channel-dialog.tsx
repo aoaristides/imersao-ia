@@ -6,6 +6,7 @@ import { Button } from "@/app/components/ui/button";
 import { DialogClose, DialogContent } from "@/app/components/ui/dialog";
 import { Field, fieldErrorId } from "@/app/components/ui/field";
 import { Input } from "@/app/components/ui/input";
+import { Switch } from "@/app/components/ui/switch";
 import type { Conversation } from "@/app/services/chat-api";
 import { isValidChannelName, normalizeChannelNameInput, normalizeTopicInput } from "@/app/utils/channel-name";
 import { sessionExpiredPathFor } from "@/app/utils/return-path";
@@ -25,8 +26,8 @@ type CreateError = { kind: "name_taken"; name: string } | { kind: "failure" };
 const FAILURE_MESSAGE = "Não foi possível criar o canal. Tente de novo.";
 
 /**
- * O diálogo "Criar canal": o nome com o `#` fixo, que se ajusta à regra da API a cada tecla, e o
- * Tópico. O `client_id` nasce com o diálogo e vale até ele fechar: a nova tentativa depois de uma
+ * O diálogo "Criar canal": o nome com o `#` fixo, que se ajusta à regra da API a cada tecla, o
+ * Tópico e o Switch "Tornar privado". O `client_id` nasce com o diálogo e vale até ele fechar: a nova tentativa depois de uma
  * falha o reenvia, e a API não cria dois Canais. O que foi preenchido nunca se perde numa falha.
  */
 export function CreateChannelDialog({
@@ -38,9 +39,12 @@ export function CreateChannelDialog({
   const nameId = useId();
   const topicId = useId();
   const hintId = `${nameId}-hint`;
+  const privateId = useId();
+  const privateHintId = `${privateId}-hint`;
   const [clientId] = useState(() => crypto.randomUUID());
   const [name, setName] = useState("");
   const [topic, setTopic] = useState("");
+  const [isPrivate, setIsPrivate] = useState(false);
   const [error, setError] = useState<CreateError | null>(null);
   const takenName = error?.kind === "name_taken" ? error.name : null;
   const nameInputRef = useRef<HTMLInputElement>(null);
@@ -76,7 +80,7 @@ export function CreateChannelDialog({
     onSubmittingChange(true);
     setError(null);
     try {
-      const result = await createChannelAction({ name, topic, clientId });
+      const result = await createChannelAction({ name, topic, clientId, isPrivate });
       if (result.kind === "ok") {
         onCreated(result.conversation);
       } else if (result.kind === "name_taken") {
@@ -155,6 +159,17 @@ export function CreateChannelDialog({
             autoComplete="off"
           />
         </Field>
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-col">
+            <label htmlFor={privateId} className="text-body font-bold text-fg">
+              Tornar privado
+            </label>
+            <p id={privateHintId} className="text-small text-fg-muted">
+              Só pessoas convidadas veem e participam de um canal privado.
+            </p>
+          </div>
+          <Switch id={privateId} checked={isPrivate} onCheckedChange={setIsPrivate} aria-describedby={privateHintId} />
+        </div>
         {error?.kind === "failure" && (
           <p role="alert" className="text-small text-danger-fg">
             {FAILURE_MESSAGE}
