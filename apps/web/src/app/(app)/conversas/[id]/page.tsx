@@ -66,21 +66,22 @@ export default async function ConversationPage({ params }: PageProps<"/conversas
     redirect(sessionExpiredPathFor(`/conversas/${id}`));
   }
 
-  const conversation = await getConversation(token, id);
-  if (conversation.status === "unauthenticated") {
+  // A Pessoa da Sessão já foi lida pelo layout: a leitura memorizada não chama a API de novo.
+  const [conversation, session] = await Promise.all([getConversation(token, id), getCurrentPerson(token)]);
+  if (conversation.status === "unauthenticated" || session.status === "unauthenticated") {
     redirect(sessionExpiredPathFor(`/conversas/${id}`));
   }
   if (conversation.status === "not_found") {
     notFound();
   }
-  if (conversation.status === "failure") {
+  if (conversation.status === "failure" || session.status !== "ok") {
     return <HistoryError />;
   }
 
   return (
     <>
       <RememberConversation conversationId={id} />
-      <ConversationHeader conversation={conversation.conversation} />
+      <ConversationHeader conversation={conversation.conversation} personId={session.person.id} />
       <Suspense key={id} fallback={<HistoryLoading />}>
         <ConversationHistory conversation={conversation.conversation} token={token} />
       </Suspense>

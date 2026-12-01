@@ -28,6 +28,15 @@ export class ConversationsController {
     };
   }
 
+  @Get(':id/members')
+  async listMembers(
+    @CurrentPerson() person: SessionPerson,
+    @Param('id') id: string,
+  ): Promise<{ members: { id: string; name: string }[] }> {
+    const members = await this.conversations.listMembers(id, person.id);
+    return { members };
+  }
+
   @Get(':id')
   async get(
     @CurrentPerson() person: SessionPerson,

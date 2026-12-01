@@ -90,6 +90,7 @@ export function AddChannelAction({ onCreated }: { onCreated: (conversation: Conv
         <AddPeopleStep
           conversation={addingTo}
           isSubmitting={isSubmitting}
+          secondaryLabel="Pular"
           onSubmittingChange={setIsSubmitting}
           onAdded={(memberCount) => {
             // A resposta da adição traz a quantidade de Membros; a lista só a aceita se for maior.

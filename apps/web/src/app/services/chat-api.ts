@@ -269,6 +269,31 @@ export async function searchPeople(
   return response?.status === 401 ? { status: "unauthenticated" } : { status: "failure" };
 }
 
+export type ListMembersResult =
+  | { status: "ok"; members: PersonOption[] }
+  | { status: "unauthenticated" }
+  | { status: "not_found" }
+  | { status: "failure" };
+
+/** Os Membros da Conversa, em ordem alfabética: `GET /v1/conversations/:id/members`. */
+export async function listMembers(sessionToken: string, conversationId: string): Promise<ListMembersResult> {
+  const response = await request(`/v1/conversations/${encodeURIComponent(conversationId)}/members`, {
+    headers: authHeaders(sessionToken),
+  });
+
+  if (response?.status === 200) {
+    const body = (await response.json()) as { members: { id: string; name: string }[] };
+    return {
+      status: "ok",
+      members: body.members.map((member) => ({ id: member.id, name: member.name, initials: initials(member.name) })),
+    };
+  }
+  if (response?.status === 404) {
+    return { status: "not_found" };
+  }
+  return response?.status === 401 ? { status: "unauthenticated" } : { status: "failure" };
+}
+
 export type AddMembersResult =
   | { status: "ok"; addedPersonIds: string[]; memberCount: number }
   | { status: "invalid" }
