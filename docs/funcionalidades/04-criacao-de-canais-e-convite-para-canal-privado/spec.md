@@ -130,6 +130,13 @@ os Membros a cada envio, e o Canal some da barra lateral dela ao recarregar a p�
 do comando continua criando só Canal público. A operação entra no `AGENTS.md` da API, seção
 "Comandos", na tarefa que a implementa.
 
+O socket que a Pessoa removida já tinha aberto na Conversa continua na sala `conversation:` até a
+reconferência periódica, que passa a conferir também a participação de cada socket com Conversa
+aberta: sem participação, o socket sai da sala e os outros dela recebem o `typing.stop`. A Pessoa
+removida deixa de receber e de repassar o "digitando" em até o `intervalo de reconferência da
+Sessão no WebSocket` (LLD, "Valores e configuração"); o repasse do "digitando" continua sem consulta
+ao banco.
+
 ### Tempo real (API do chat e `packages/chat-events`)
 
 | Evento | Direção | Carga |

@@ -3,6 +3,7 @@ import type { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adap
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUIDv7 } from 'node:crypto';
 import { isUUID } from 'class-validator';
+import { normalizeEmail } from '../common/normalize-email.js';
 import {
   PeopleService,
   type CreatePersonInput,
@@ -403,7 +404,7 @@ export class ConversationsService {
     const name = rawName.normalize('NFC');
     const conversation = await this.txHost.tx
       .getRepository(Conversation)
-      .findOne({ where: { name }, lock: { mode: 'pessimistic_write' } });
+      .findOne({ where: { name }, lock: { mode: 'for_no_key_update' } });
     if (!conversation) {
       throw new ChannelNotFoundError(name);
     }
@@ -412,7 +413,7 @@ export class ConversationsService {
     }
     const person = await this.people.findByEmail(email);
     if (!person) {
-      throw new PersonNotFoundError(email);
+      throw new PersonNotFoundError(normalizeEmail(email));
     }
 
     const members = this.txHost.tx.getRepository(ConversationMember);
@@ -421,7 +422,7 @@ export class ConversationsService {
       personId: person.id,
     });
     if (!membership) {
-      throw new NotAMemberError(email, name);
+      throw new NotAMemberError(person.email, name);
     }
     if ((await members.countBy({ conversationId: conversation.id })) === 1) {
       throw new LastMemberError(name);

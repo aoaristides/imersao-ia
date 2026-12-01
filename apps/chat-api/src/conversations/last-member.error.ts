@@ -10,7 +10,7 @@ export class LastMemberError extends DomainError {
 
   constructor(channelName: string) {
     super(
-      `${channelName} ficaria sem Membros: a última Pessoa de um Canal privado não pode ser removida.`,
+      `#${channelName} ficaria sem Membros: a última Pessoa de um Canal privado não pode ser removida.`,
     );
   }
 }

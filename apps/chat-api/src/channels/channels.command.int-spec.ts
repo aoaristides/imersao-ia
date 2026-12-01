@@ -252,34 +252,37 @@ describe('ChannelsCommand', () => {
     return rows.length;
   }
 
+  /** O resultado da conferência de participação do service: a Conversa, ou o erro que ele lança. */
+  function lookupMembership(
+    conversationId: string,
+    personId: string,
+  ): Promise<unknown> {
+    return cls
+      .run(() =>
+        moduleRef
+          .get(ConversationsService)
+          .getForMember(conversationId, personId),
+      )
+      .catch((error: unknown) => error);
+  }
+
   it('remove-member apaga a participação da Pessoa no Canal privado', async () => {
     const { name, conversationId, creator, second } =
       await createPrivateChannelWithTwoMembers();
 
     const code = await run(['remove-member', name, second.email]);
 
-    const removedLookup = cls.run(() =>
-      moduleRef
-        .get(ConversationsService)
-        .getForMember(conversationId, second.id),
-    );
+    const removedLookup = await lookupMembership(conversationId, second.id);
+    const creatorLookup = await lookupMembership(conversationId, creator.id);
     expect(code).toBe(0);
     expect(messages).toEqual([`Carla Dias saiu de #${name}.`]);
-    await expect(removedLookup).rejects.toBeInstanceOf(
-      ConversationNotFoundError,
-    );
+    expect(removedLookup).toBeInstanceOf(ConversationNotFoundError);
+    expect(creatorLookup).toMatchObject({ id: conversationId });
     expect(await countMembersOf(conversationId)).toBe(1);
-    await expect(
-      cls.run(() =>
-        moduleRef
-          .get(ConversationsService)
-          .getForMember(conversationId, creator.id),
-      ),
-    ).resolves.toMatchObject({ id: conversationId });
   });
 
   it('remove-member aceita o e-mail com outras maiúsculas e espaços', async () => {
-    const { name, conversationId, second } =
+    const { name, conversationId, creator, second } =
       await createPrivateChannelWithTwoMembers();
 
     const code = await run([
@@ -288,14 +291,19 @@ describe('ChannelsCommand', () => {
       `  ${second.email.toUpperCase()} `,
     ]);
 
+    const removedLookup = await lookupMembership(conversationId, second.id);
+    const creatorLookup = await lookupMembership(conversationId, creator.id);
     expect(code).toBe(0);
-    expect(await countMembersOf(conversationId)).toBe(1);
+    expect(messages).toEqual([`Carla Dias saiu de #${name}.`]);
+    expect(removedLookup).toBeInstanceOf(ConversationNotFoundError);
+    expect(creatorLookup).toMatchObject({ id: conversationId });
   });
 
   interface RefusalScenario {
     privateName: string;
     publicName: string;
     conversationId: string;
+    publicConversationId: string;
     creatorEmail: string;
     outsiderEmail: string;
   }
@@ -310,11 +318,15 @@ describe('ChannelsCommand', () => {
     );
     const publicName = uniqueChannelName();
     await run(['create', publicName]);
+    const [{ id: publicConversationId }] = await dataSource.query<
+      { id: string }[]
+    >('SELECT id FROM conversations WHERE name = $1', [publicName]);
     messages = [];
     return {
       privateName: name,
       publicName,
       conversationId,
+      publicConversationId,
       creatorEmail: creator.email,
       outsiderEmail: second.email,
     };
@@ -351,17 +363,23 @@ describe('ChannelsCommand', () => {
       reason: 'o último Membro do Canal',
       target: (s: RefusalScenario) => [s.privateName, s.creatorEmail],
       message: (channel: string) =>
-        `${channel} ficaria sem Membros: a última Pessoa de um Canal privado não pode ser removida.`,
+        `#${channel} ficaria sem Membros: a última Pessoa de um Canal privado não pode ser removida.`,
     },
   ])('remove-member recusa $reason', async ({ target, message }) => {
     const scenario = await createRefusalScenario();
     const [channel, email] = target(scenario);
+    const publicMembersBefore = await countMembersOf(
+      scenario.publicConversationId,
+    );
 
     const code = await run(['remove-member', channel, email]);
 
     expect(code).toBe(1);
     expect(messages).toEqual([message(channel, email)]);
     expect(await countMembersOf(scenario.conversationId)).toBe(1);
+    expect(await countMembersOf(scenario.publicConversationId)).toBe(
+      publicMembersBefore,
+    );
   });
 
   it.each([
