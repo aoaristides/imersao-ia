@@ -3,6 +3,7 @@ import type { ClientToServerEvents, ServerToClientEvents } from 'chat-events';
 import { io, type Socket } from 'socket.io-client';
 import type { Env } from '../../src/config/env.schema.js';
 import { RealtimeGateway } from '../../src/realtime/realtime.gateway.js';
+import { personRoom } from '../../src/realtime/realtime.types.js';
 import { authRoutes } from './auth-routes.js';
 import type { ListeningTestApp } from './listen-test-app.js';
 
@@ -81,6 +82,14 @@ export function realtimeRoutes(listening: ListeningTestApp) {
       return [...(serverSocket?.rooms ?? [])].filter(
         (room) => room !== socket.id,
       );
+    },
+
+    /** Emite o evento `sync` para a sala `person:<id>`, pelo gateway (único acesso interno dos testes). */
+    emitSyncToPerson(personId: string, cursor: string): void {
+      app
+        .get(RealtimeGateway)
+        .server.to(personRoom(personId))
+        .emit('sync', { cursor, reset: false });
     },
 
     closeAll(): void {

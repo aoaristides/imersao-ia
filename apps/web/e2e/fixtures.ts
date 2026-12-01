@@ -30,6 +30,12 @@ type Fixtures = {
   secondPerson: TestPerson;
   /** Abre um contexto novo do navegador (cookies próprios), entra com a Pessoa e devolve a página. */
   signInInNewContext: (person: TestPerson) => Promise<Page>;
+  /**
+   * Abre o endereço e espera o WebSocket conectar. Os testes que revogam a Sessão depois de um
+   * `goto` o usam: sem a espera, o handshake novo poderia levar a aba a "Entrar" antes do passo
+   * que o teste quer provar.
+   */
+  gotoConnected: (page: Page, path: string) => Promise<void>;
 };
 
 /** Grava uma Pessoa de teste direto no banco `chat`, com e-mail único e a senha de teste. */
@@ -111,6 +117,13 @@ export const test = base.extend<Fixtures>({
       return page;
     });
     await Promise.all(contexts.map((context) => context.close()));
+  },
+
+  gotoConnected: async ({}, provide) => {
+    await provide(async (page, path) => {
+      await page.goto(path);
+      await expect(page.locator("[data-realtime]")).toHaveAttribute("data-realtime", "connected");
+    });
   },
 
   loggedInPage: async ({ page, person }, provide) => {

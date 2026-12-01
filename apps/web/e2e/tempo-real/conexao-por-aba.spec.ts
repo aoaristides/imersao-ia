@@ -59,6 +59,8 @@ test("conecta as abas de duas Pessoas no mesmo Canal", async ({
 
   await secondPage.goto(`/conversas/${channel.id}`);
 
+  await expect(secondPage.getByRole("region", { name: `Mensagens de #${channel.name}` })).toBeVisible();
+  await expect(firstPage.getByRole("region", { name: `Mensagens de #${channel.name}` })).toBeVisible();
   await expect(firstPage.locator("[data-realtime]")).toHaveAttribute("data-realtime", "connected");
   await expect(secondPage.locator("[data-realtime]")).toHaveAttribute("data-realtime", "connected");
 });

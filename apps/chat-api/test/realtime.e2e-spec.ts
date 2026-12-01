@@ -99,7 +99,7 @@ describe('Tempo real', () => {
     });
 
     expect(result.connected).toBe(false);
-    expect(result.error).toBeDefined();
+    expect(result.error?.message).toBe('websocket error');
   });
 
   it('recusa a conexão sem origem', async () => {
@@ -108,6 +108,23 @@ describe('Tempo real', () => {
     const result = await realtime.connect({ token, origin: null });
 
     expect(result.connected).toBe(false);
-    expect(result.error).toBeDefined();
+    expect(result.error?.message).toBe('websocket error');
+  });
+
+  it('entrega o evento da sala da Pessoa só ao socket dela', async () => {
+    const ana = await loginNewPerson();
+    const beto = await loginNewPerson();
+    const anaSocket = await realtime.connectAs(ana.token);
+    const betoSocket = await realtime.connectAs(beto.token);
+    const anaReceived: string[] = [];
+    const betoReceived: string[] = [];
+    anaSocket.on('sync', (event) => anaReceived.push(event.cursor));
+    betoSocket.on('sync', (event) => betoReceived.push(event.cursor));
+
+    realtime.emitSyncToPerson(ana.person.id, 'para-ana');
+    await vi.waitFor(() => expect(anaReceived).toEqual(['para-ana']));
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    expect(betoReceived).toEqual([]);
   });
 });
