@@ -26,14 +26,24 @@ test("o link Carregar mensagens anteriores é alcançado pelo teclado e a área 
   await expect.poll(() => region.evaluate((element) => element.scrollTop)).toBeLessThan(scrollBefore);
 
   const link = region.getByRole("button", { name: "Carregar mensagens anteriores" });
-  // Focar o link o traz ao topo, e o sentinela pode carregar as anteriores antes do Enter: o que o
+  // Focar o link o traz ao topo, e o sentinela pode carregar as anteriores, tirando o link da tela,
+  // antes de o teste olhar o foco: por isso o foco no link é registrado quando acontece. O que o
   // teste prova é que o teclado chega ao link, e que as anteriores entram.
-  const isOnLink = () =>
-    page.evaluate(() => document.activeElement?.textContent === "Carregar mensagens anteriores");
+  await page.evaluate(() => {
+    const flags = window as unknown as { reachedLink?: boolean };
+    flags.reachedLink = false;
+    document.addEventListener("focusin", (event) => {
+      if ((event.target as HTMLElement | null)?.textContent === "Carregar mensagens anteriores") {
+        flags.reachedLink = true;
+      }
+    });
+  });
+  const hasReachedLink = () =>
+    page.evaluate(() => (window as unknown as { reachedLink?: boolean }).reachedLink === true);
   let reachedLink = false;
   for (let presses = 0; presses < 5 && !reachedLink; presses++) {
     await page.keyboard.press("Tab");
-    reachedLink = await isOnLink();
+    reachedLink = await hasReachedLink();
   }
   expect(reachedLink).toBe(true);
   if (await link.count()) {

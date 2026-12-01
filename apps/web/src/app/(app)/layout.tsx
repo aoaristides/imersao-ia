@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { ConnectionBanner } from "@/app/components/realtime/connection-banner";
 import { RealtimeProvider } from "@/app/components/realtime/realtime-provider";
 import { env } from "@/app/config/env";
 import { AppLoading } from "@/app/components/session/app-loading";
@@ -31,12 +32,15 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
 
   return (
     <RealtimeProvider chatApiUrl={env.CHAT_API_PUBLIC_URL}>
-      <div className="flex h-dvh">
+      <div className="flex h-dvh flex-col">
         <BfcacheReload />
         <TimeZoneSync serverTimeZone={await getTimeZone()} />
-        <NavigationDrawer rail={<Rail person={result.person} />} sidebar={<Sidebar />}>
-          <main className="flex min-w-0 flex-1 flex-col bg-surface">{children}</main>
-        </NavigationDrawer>
+        <ConnectionBanner />
+        <div className="flex min-h-0 flex-1">
+          <NavigationDrawer rail={<Rail person={result.person} />} sidebar={<Sidebar />}>
+            <main className="flex min-w-0 flex-1 flex-col bg-surface">{children}</main>
+          </NavigationDrawer>
+        </div>
       </div>
     </RealtimeProvider>
   );

@@ -1,6 +1,7 @@
 import type { INestApplicationContext } from '@nestjs/common';
 import { IoAdapter } from '@nestjs/platform-socket.io';
 import type { ServerOptions } from 'socket.io';
+import { PING_INTERVAL_MS, PING_TIMEOUT_MS } from './realtime-values.js';
 
 /**
  * Adaptador do Socket.IO com as opções do servidor que dependem da configuração (`WEB_ORIGIN`):
@@ -22,6 +23,8 @@ export class ChatIoAdapter extends IoAdapter {
     const serverOptions: Partial<ServerOptions> = {
       ...options,
       transports: ['websocket'],
+      pingInterval: PING_INTERVAL_MS,
+      pingTimeout: PING_TIMEOUT_MS,
       cors: { origin: this.webOrigin, credentials: true },
       allowRequest: (request, callback) => {
         callback(null, request.headers.origin === this.webOrigin);
