@@ -159,8 +159,13 @@ describe('Recuperação depois da queda', () => {
     expect(replayed.map((event) => event.event_id)).toEqual(
       sent.map((event) => event.event_id),
     );
-    expect(result.order.at(-1)).toBe('sync');
-    expect(result.order.filter((name) => name === 'sync')).toHaveLength(1);
+    const syncIndex = result.order.findIndex((item) => item.name === 'sync');
+    const replayedIndexes = result.order.flatMap((item, index) =>
+      item.conversationId === channel.id ? [index] : [],
+    );
+    expect(replayedIndexes).toHaveLength(3);
+    expect(Math.max(...replayedIndexes)).toBeLessThan(syncIndex);
+    expect(result.order.filter((item) => item.name === 'sync')).toHaveLength(1);
     expect(result.syncs[0].reset).toBe(false);
     expect(isAtLeast(result.syncs[0].cursor, sent[2].event_id)).toBe(true);
   });

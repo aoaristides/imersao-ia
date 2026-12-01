@@ -2,6 +2,7 @@ import { Module, ValidationPipe } from '@nestjs/common';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { ProblemDetailsFilter } from './common/errors/problem-details.filter.js';
 import { AppConfigModule } from './config/config.module.js';
+import { ChannelCreationModule } from './conversations/channel-creation.module.js';
 import { ConversationsModule } from './conversations/conversations.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { MessagesModule } from './messages/messages.module.js';
@@ -16,6 +17,7 @@ import { SessionsModule } from './sessions/sessions.module.js';
     PeopleModule,
     SessionsModule,
     ConversationsModule,
+    ChannelCreationModule,
     MessagesModule,
     RealtimeModule,
   ],

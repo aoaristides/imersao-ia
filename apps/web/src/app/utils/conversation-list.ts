@@ -21,6 +21,18 @@ export function conversationAddedFromEvent(event: ConversationMemberAddedEvent):
 }
 
 /**
+ * Reaplica, em ordem, os eventos que chegaram enquanto a lista era lida de novo: a leitura pode
+ * ter sido feita antes deles, e sem isto o resultado a apagaria o que o evento já mostrou.
+ */
+export function replayConversationsAdded(
+  list: Conversation[],
+  events: ConversationAdded[],
+  personId: string,
+): Conversation[] {
+  return events.reduce((current, event) => applyConversationAdded(current, event, personId), list);
+}
+
+/**
  * Aplica `conversation.member_added` à lista de Conversas da barra lateral (spec da F04, "Lista de
  * Conversas no cliente"). Com a Pessoa da aba em `personIds`, a Conversa entra na ordem alfabética
  * da API (um id que já está na lista não se repete, e só atualiza o `memberCount`); sem ela, só o

@@ -136,8 +136,10 @@ do comando continua criando só Canal público. A operação entra no `AGENTS.md
   - Adição ao Canal: os Membros novos, cada um com `person_ids` só com ele, e os antigos, com
     `person_ids` dos novos.
 - **Carga por Pessoa:** a aba só precisa saber se ela mesma entrou agora. Com `person_ids` de todas
-  as Pessoas, o Canal público novo gravaria o workspace inteiro em cada stream: com 4,5 mil Pessoas,
-  o p95 da chegada passava de 3 s (medição da F04-T03).
+  as Pessoas, o Canal público novo gravaria o workspace inteiro em cada stream: a carga de cada
+  evento cresce com o número de Pessoas, e o total gravado, com o quadrado dele. A medição da
+  F04-T03 (`medicao-p95.md`) vale para a carga só da própria Pessoa; a variante com todas as
+  Pessoas não foi medida.
 - **Sem evento:** o reenvio idempotente da criação e a adição em que todas as Pessoas já eram
   Membros.
 - Quem foi adicionada recebe as Mensagens seguintes sem nada a mais: a publicação lê os Membros a
@@ -158,13 +160,17 @@ do comando continua criando só Canal público. A operação entra no `AGENTS.md
 **Lista de Conversas no cliente**
 
 - A lista do Server Component da barra lateral passa a ser o `fallbackData` de um `useSWR` de
-  chave fixa, lido pela seção "Canais" e pelo cabeçalho da Conversa. O esqueleto e o erro da F02
-  continuam no servidor.
+  chave fixa por Pessoa (o cache é global na aba, e outra Pessoa que entre sem recarregar não vê a
+  lista da anterior), lido pela seção "Canais" e pelo cabeçalho da Conversa. O esqueleto e o erro
+  da F02 continuam no servidor. Quando o servidor renderiza a lista de novo, a nova substitui a do
+  cache.
 - `conversation.member_added` com a Pessoa da aba em `person_ids`: insere a Conversa na lista pela
   ordem alfabética, sem nova requisição, e ignora um id que já está lá. Sem a Pessoa em
   `person_ids`: atualiza o `member_count` da Conversa na lista.
 - Com `sync` de `reset`, a lista é buscada de novo por `GET /api/conversations`, junto com o
-  histórico da Conversa aberta (spec da F03, "Cliente").
+  histórico da Conversa aberta (spec da F03, "Cliente"). Os eventos que chegam durante essa
+  leitura são reaplicados sobre o resultado, e a barra lateral que monta depois de o provedor já
+  ter recebido um `sync` lê a lista ao montar.
 - O evento entra pelo provedor de tempo real da F03, com a mesma aplicação em ordem até o `sync`.
 - Nada do que chega abre a Conversa nem muda o foco (PRD, história 4).
 

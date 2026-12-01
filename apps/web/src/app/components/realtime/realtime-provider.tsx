@@ -34,6 +34,11 @@ type RealtimeContextValue = {
    * Devolve a função que cancela a assinatura.
    */
   subscribe: (handlers: RealtimeHandlers) => () => void;
+  /**
+   * Verdadeiro se esta aba já recebeu algum `sync`. Quem assina depois disso perdeu os eventos que
+   * o provedor aplicou antes e deve ler o que mostra de novo.
+   */
+  hasSynced: () => boolean;
   /** As últimas Mensagens recebidas nesta aba para a Conversa, em ordem de id (até 100). */
   recentMessages: (conversationId: string) => Message[];
 };
@@ -73,6 +78,7 @@ export function RealtimeProvider({ chatApiUrl, children }: RealtimeProviderProps
   // Os assinantes e o buffer moram em refs: mudar um deles não renderiza o provedor de novo.
   const handlersRef = useRef(new Set<RealtimeHandlers>());
   const recentRef = useRef(new Map<string, Message[]>());
+  const hasSyncedRef = useRef(false);
 
   // A ordem dos eventos e o cursor desta aba, em memória: ao reconectar, o cursor vai no handshake
   // e a API reenvia o que veio depois dele. Nasce na primeira chamada e fica pela vida da aba.
@@ -141,6 +147,7 @@ export function RealtimeProvider({ chatApiUrl, children }: RealtimeProviderProps
       sequencer.receive({ name: "conversation.member_added", ...event });
     const onSyncEvent = (event: SyncEvent) => {
       sequencer.sync(event);
+      hasSyncedRef.current = true;
       for (const handlers of [...handlersRef.current]) {
         handlers.onSync?.(event);
       }
@@ -165,14 +172,16 @@ export function RealtimeProvider({ chatApiUrl, children }: RealtimeProviderProps
     };
   }, []);
 
+  const hasSynced = useCallback(() => hasSyncedRef.current, []);
+
   const recentMessages = useCallback(
     (conversationId: string) => recentRef.current.get(conversationId) ?? [],
     [],
   );
 
   const value = useMemo<RealtimeContextValue>(
-    () => ({ state, getSocket, subscribe, recentMessages }),
-    [state, getSocket, subscribe, recentMessages],
+    () => ({ state, getSocket, subscribe, hasSynced, recentMessages }),
+    [state, getSocket, subscribe, hasSynced, recentMessages],
   );
 
   return (

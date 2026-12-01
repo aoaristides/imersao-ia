@@ -4,6 +4,7 @@ import {
   applyConversationAdded,
   type ConversationAdded,
   conversationAddedFromEvent,
+  replayConversationsAdded,
 } from "@/app/utils/conversation-list";
 
 const PERSON_ID = "pessoa-da-aba";
@@ -75,6 +76,30 @@ describe("applyConversationAdded", () => {
     applyConversationAdded(list, added(channel("beta"), [PERSON_ID]), PERSON_ID);
 
     expect(list.map((item) => item.name)).toEqual(["alfa"]);
+  });
+});
+
+describe("replayConversationsAdded", () => {
+  it("devolve ao resultado da leitura o Canal que chegou por evento enquanto ela corria", () => {
+    const read = [channel("alfa"), channel("zebra")];
+
+    const result = replayConversationsAdded(read, [added(channel("beta"), [PERSON_ID])], PERSON_ID);
+
+    expect(result.map((item) => item.name)).toEqual(["alfa", "beta", "zebra"]);
+  });
+
+  it("não repete o Canal que a leitura já trouxe", () => {
+    const read = [channel("alfa"), channel("beta")];
+
+    const result = replayConversationsAdded(read, [added(channel("beta"), [PERSON_ID])], PERSON_ID);
+
+    expect(result.map((item) => item.name)).toEqual(["alfa", "beta"]);
+  });
+
+  it("sem eventos, devolve a lista lida", () => {
+    const read = [channel("alfa")];
+
+    expect(replayConversationsAdded(read, [], PERSON_ID)).toEqual(read);
   });
 });
 

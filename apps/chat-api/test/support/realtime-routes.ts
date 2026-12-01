@@ -45,8 +45,15 @@ export interface ConnectResult {
   messages: MessageCreatedEvent[];
   /** Os `conversation.member_added` recebidos desde antes da conexão. */
   conversations: ConversationMemberAddedEvent[];
-  /** A ordem de chegada dos eventos guardados e do `sync`, desde antes da conexão. */
-  order: ('message.created' | 'conversation.member_added' | 'sync')[];
+  /**
+   * A ordem de chegada dos eventos guardados e do `sync`, desde antes da conexão. Cada evento
+   * guardado leva o id da Conversa dele, para o teste olhar só os do próprio Canal (os de outros
+   * arquivos de teste chegam ao vivo, a qualquer hora).
+   */
+  order: {
+    name: 'message.created' | 'conversation.member_added' | 'sync';
+    conversationId?: string;
+  }[];
   /** O `connect_error` quando a conexão foi recusada. */
   error?: Error;
   /** Os `session.ended` e `disconnect` recebidos, guardados desde antes da conexão, em ordem. */
@@ -93,15 +100,21 @@ export function realtimeRoutes(listening: ListeningTestApp) {
       const order: ConnectResult['order'] = [];
       socket.on('sync', (event) => {
         syncs.push(event);
-        order.push('sync');
+        order.push({ name: 'sync' });
       });
       socket.on('message.created', (event) => {
         messages.push(event);
-        order.push('message.created');
+        order.push({
+          name: 'message.created',
+          conversationId: event.message.conversation_id,
+        });
       });
       socket.on('conversation.member_added', (event) => {
         conversations.push(event);
-        order.push('conversation.member_added');
+        order.push({
+          name: 'conversation.member_added',
+          conversationId: event.conversation.id,
+        });
       });
       const lifecycle = this.collectLifecycle(socket);
 

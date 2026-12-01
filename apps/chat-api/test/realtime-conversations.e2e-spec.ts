@@ -211,7 +211,14 @@ describe('Canais novos em tempo real', () => {
       },
     ]);
     expect(result.syncs[0].reset).toBe(false);
-    expect(result.order.at(-1)).toBe('sync');
+    const syncIndex = result.order.findIndex((item) => item.name === 'sync');
+    const eventIndex = result.order.findIndex(
+      (item) =>
+        item.name === 'conversation.member_added' &&
+        item.conversationId === channelId,
+    );
+    expect(eventIndex).toBeGreaterThanOrEqual(0);
+    expect(eventIndex).toBeLessThan(syncIndex);
   });
 
   describe('com o Redis fora', () => {

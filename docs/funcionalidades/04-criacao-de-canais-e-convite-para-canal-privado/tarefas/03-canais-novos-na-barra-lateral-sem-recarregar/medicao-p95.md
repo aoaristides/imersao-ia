@@ -9,7 +9,7 @@
   próprio processo, ouvindo em `127.0.0.1`.
 - 50 Pessoas diferentes, cada uma com um socket conectado.
 - 50 Canais públicos criados pelo REST (`POST /v1/conversations`), um por vez, alternando quem cria.
-- O banco de testes tinha de 1.717 a 1.817 Pessoas (o número de cada rodada está abaixo; cada
+- O banco de testes tinha de 1.717 a 2.852 Pessoas (o número de cada rodada está abaixo; cada
   rodada acrescenta as 50 Pessoas dela). Cada Canal público grava a participação de todas elas e
   guarda o evento no stream de cada uma, como num workspace desse tamanho; só os 50 sockets estão
   conectados.
@@ -32,16 +32,34 @@ As hipóteses de dimensionamento do HLD seguem "A definir"; esta medição não 
 
 ## Resultado
 
-Três rodadas seguidas, 2.500 chegadas esperadas em cada (50 sockets × 50 Canais), nenhuma faltou.
+Quatro rodadas, 2.500 chegadas esperadas em cada (50 sockets × 50 Canais), nenhuma faltou.
 
 | Rodada | Pessoas no banco | início → chegada p50 | p95 | p99 | máx. | resposta → chegada p95 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | 1.717 | 32,70 ms | 39,20 ms | 55,49 ms | 55,72 ms | 8,57 ms |
 | 2 | 1.767 | 34,08 ms | 40,77 ms | 51,02 ms | 51,26 ms | 9,36 ms |
 | 3 | 1.817 | 35,00 ms | 41,16 ms | 52,45 ms | 52,76 ms | 9,03 ms |
+| 4 | 2.852 | 58,20 ms | 69,27 ms | 120,69 ms | 120,97 ms | 16,21 ms |
 
-O p95 do teto (início → chegada) fica entre 39,2 ms e 41,2 ms, e o de resposta → chegada, entre
-8,6 ms e 9,4 ms: os dois abaixo do critério de 1 s (1.000 ms).
+As rodadas 1 a 3 são da primeira versão do código; a 4 foi feita depois da revisão (criação de Canal
+num módulo próprio, sem o ciclo entre os módulos), com mais Pessoas no banco porque as suítes
+rodaram entre as medições. O p95 do teto (início → chegada) fica entre 39,2 ms e 69,3 ms, e o de
+resposta → chegada, entre 8,6 ms e 16,2 ms: os dois abaixo do critério de 1 s (1.000 ms). O custo
+cresce com o número de Pessoas, porque cada criação grava a participação e o evento de todas.
+
+## Estado do banco de testes
+
+A medição roda no `chat_test`, que as suítes e2e também usam e que só cresce: cada rodada deixa
+50 Pessoas e 50 Canais públicos com a participação de todas as Pessoas, e as suítes deixam os
+delas. Na rodada 4, depois dela, o `chat_test` tinha 2.852 Pessoas, 1.893 Conversas e 2.474.553
+participações. Por isso o resultado de uma rodada só se compara com o de outra com um banco do mesmo
+tamanho: registre sempre o número de Pessoas, como acima.
+
+Para recomeçar com o banco vazio, apague o volume do Postgres e deixe o script de inicialização e o
+`globalSetup` recriarem o `chat_test`. **Isso apaga também o banco de desenvolvimento**
+(`docker compose -f compose.yaml down -v`, que o `AGENTS.md` da raiz descreve em "Recomeçar do
+zero") e só deve ser feito por quem decide perder esses dados; esta tarefa não o fez. O Redis dos
+testes usa outro banco lógico, e os streams dele são cortados pela retenção a cada escrita.
 
 ## Limites
 
