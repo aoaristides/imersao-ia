@@ -20,6 +20,14 @@ describe('Subida da API', () => {
     expect(result.stderr).toContain('DATABASE_URL');
   });
 
+  it('a API não sobe sem REDIS_URL e diz o nome da variável', () => {
+    const result = startWithout('REDIS_URL');
+
+    expect(result.signal).toBeNull();
+    expect(result.status).toBeGreaterThan(0);
+    expect(result.stderr).toContain('REDIS_URL');
+  });
+
   it('a API não sobe sem WEB_ORIGIN e diz o nome da variável', () => {
     const result = startWithout('WEB_ORIGIN');
 

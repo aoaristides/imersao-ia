@@ -134,7 +134,9 @@ export class MessagesService {
       input,
     );
     if (created) {
-      await this.publishCreated(message);
+      // Sem `await`: a Mensagem já está gravada, e um Redis lento (prazo de 2 s por operação) não
+      // pode prender a resposta do envio. `publishCreated` registra a própria falha.
+      void this.publishCreated(message);
     }
     return message;
   }
@@ -144,7 +146,7 @@ export class MessagesService {
       const memberIds = await this.conversations.listMemberIds(
         message.conversation_id,
       );
-      this.publisher.messageCreated(memberIds, message);
+      await this.publisher.messageCreated(memberIds, message);
     } catch (error) {
       this.logger.error(
         `Falha ao publicar message.created da Mensagem ${message.id}.`,

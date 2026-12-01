@@ -11,6 +11,8 @@ export const envSchema = z.object({
   SESSION_TTL_DAYS: z.coerce.number().int().min(1).default(30),
   // Origem da web aceita no handshake do WebSocket (LLD, "Sessão e login", "WebSocket").
   WEB_ORIGIN: z.url(),
+  // Redis dos eventos por Pessoa, para a reconexão (LLD, "Integrações externas").
+  REDIS_URL: z.string().regex(/^rediss?:\/\//, 'deve ser uma URL redis://'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
 });
 

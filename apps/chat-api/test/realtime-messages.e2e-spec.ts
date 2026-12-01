@@ -60,9 +60,9 @@ describe('Mensagens em tempo real', () => {
 
     const result = await realtime.connect({ token });
 
-    await vi.waitFor(() =>
-      expect(result.syncs).toEqual([{ cursor: null, reset: true }]),
-    );
+    await vi.waitFor(() => expect(result.syncs).toHaveLength(1));
+    expect(result.syncs[0].reset).toBe(true);
+    expect(result.syncs[0].cursor).toMatch(/^[^:]+:\d+-\d+$/);
   });
 
   it('emite message.created para os Membros depois de gravar', async () => {
@@ -78,9 +78,16 @@ describe('Mensagens em tempo real', () => {
     await vi.waitFor(() => expect(betoReceived).toHaveLength(1));
     const stored = (response.body as { message: unknown }).message;
     expect(response.status).toBe(201);
-    expect(betoReceived[0]).toEqual({ message: stored });
-    expect(anaReceived).toEqual([{ message: stored }]);
-    expect(betoReceived[0]).not.toHaveProperty('event_id');
+    expect(betoReceived[0]).toEqual({
+      event_id: expect.stringMatching(/^[^:]+:\d+-\d+$/),
+      message: stored,
+    });
+    expect(anaReceived).toEqual([
+      {
+        event_id: expect.stringMatching(/^[^:]+:\d+-\d+$/),
+        message: stored,
+      },
+    ]);
   });
 
   it('o evento chega à outra aba do autor', async () => {

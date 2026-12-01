@@ -31,6 +31,8 @@ export interface ConnectOptions {
   token?: string;
   /** Origem do upgrade. Padrão: `WEB_ORIGIN`. `null` não manda o cabeçalho `Origin`. */
   origin?: string | null;
+  /** Cursor da reconexão, mandado no `auth` do handshake. */
+  cursor?: string;
 }
 
 export interface ConnectResult {
@@ -38,6 +40,10 @@ export interface ConnectResult {
   connected: boolean;
   /** Os `sync` recebidos, guardados desde antes da conexão (o servidor o emite ao conectar). */
   syncs: SyncEvent[];
+  /** Os `message.created` recebidos desde antes da conexão (o reenvio da reconexão chega nela). */
+  messages: MessageCreatedEvent[];
+  /** A ordem de chegada dos `message.created` e `sync`, desde antes da conexão. */
+  order: ('message.created' | 'sync')[];
   /** O `connect_error` quando a conexão foi recusada. */
   error?: Error;
   /** Os `session.ended` e `disconnect` recebidos, guardados desde antes da conexão, em ordem. */
@@ -73,18 +79,45 @@ export function realtimeRoutes(listening: ListeningTestApp) {
         extraHeaders: headers,
         forceNew: true,
         reconnection: false,
+        ...(options.cursor === undefined
+          ? {}
+          : { auth: { cursor: options.cursor } }),
       });
       sockets.push(socket);
       const syncs: SyncEvent[] = [];
-      socket.on('sync', (event) => syncs.push(event));
+      const messages: MessageCreatedEvent[] = [];
+      const order: ('message.created' | 'sync')[] = [];
+      socket.on('sync', (event) => {
+        syncs.push(event);
+        order.push('sync');
+      });
+      socket.on('message.created', (event) => {
+        messages.push(event);
+        order.push('message.created');
+      });
       const lifecycle = this.collectLifecycle(socket);
 
       return new Promise((resolve) => {
         socket.once('connect', () =>
-          resolve({ socket, connected: true, syncs, lifecycle }),
+          resolve({
+            socket,
+            connected: true,
+            syncs,
+            messages,
+            order,
+            lifecycle,
+          }),
         );
         socket.once('connect_error', (error) =>
-          resolve({ socket, connected: false, syncs, error, lifecycle }),
+          resolve({
+            socket,
+            connected: false,
+            syncs,
+            messages,
+            order,
+            error,
+            lifecycle,
+          }),
         );
       });
     },
@@ -159,7 +192,9 @@ export function realtimeRoutes(listening: ListeningTestApp) {
     },
 
     /** Guarda, em ordem, os `session.ended` e `disconnect` do socket daqui em diante. */
-    collectLifecycle(socket: TestClientSocket): ('session.ended' | 'disconnect')[] {
+    collectLifecycle(
+      socket: TestClientSocket,
+    ): ('session.ended' | 'disconnect')[] {
       const received: ('session.ended' | 'disconnect')[] = [];
       socket.on('session.ended', () => received.push('session.ended'));
       socket.on('disconnect', () => received.push('disconnect'));
@@ -181,8 +216,8 @@ export function realtimeRoutes(listening: ListeningTestApp) {
     },
 
     /** Conecta e falha sozinho se for recusado. */
-    async connectAs(token: string): Promise<TestClientSocket> {
-      const result = await this.connect({ token });
+    async connectAs(token: string, cursor?: string): Promise<TestClientSocket> {
+      const result = await this.connect({ token, cursor });
       if (!result.connected) {
         throw new Error(`Conexão recusada: ${result.error?.message}`);
       }

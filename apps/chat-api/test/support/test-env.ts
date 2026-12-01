@@ -6,3 +6,10 @@ if (!testDatabaseUrl) {
   );
 }
 process.env.DATABASE_URL = testDatabaseUrl;
+
+// Os testes usam outro banco lógico do Redis, para não misturar com o desenvolvimento.
+const testRedisUrl = process.env.TEST_REDIS_URL;
+if (!testRedisUrl) {
+  throw new Error('TEST_REDIS_URL não está definida no ambiente dos testes.');
+}
+process.env.REDIS_URL = testRedisUrl;

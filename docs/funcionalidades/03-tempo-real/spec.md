@@ -89,7 +89,10 @@ O Redis entra na F03, com o primeiro uso dele ([ADR 0007](../../adr/0007-redis-g
   cursor (o `last-generated-id` do stream é maior que ele) e o primeiro evento que sobrou no stream
   é posterior ao cursor, ou não sobrou nenhum: algum evento depois do cursor pode ter sido cortado.
   Quando o corte apagou só o próprio evento do cursor, a regra recarrega sem precisar, mas nunca
-  esconde uma perda. Fora disso, a API reenvia os eventos depois do cursor, por `XRANGE`. Um stream
+  esconde uma perda. O cursor `0-0` (o de quem conectou com o stream vazio) é a exceção: todo evento
+  guardado é posterior a ele, então o corte só aparece quando entraram mais eventos do que sobraram
+  (`entries-added` maior que `length` no `XINFO STREAM`); sem essa exceção, o primeiro evento de uma
+  Pessoa recarregaria a Conversa (descoberto na F03-T07). Fora disso, a API reenvia os eventos depois do cursor, por `XRANGE`. Um stream
   que não existe é vazio, sem nada apagado. O `max-deleted-entry-id` do `XINFO STREAM` não serve:
   ele só acompanha o `XDEL`, e não o corte (descoberto na F03-T07).
 - **Queda mais longa que a retenção:** sem eventos novos para a Pessoa, o corte não roda e nada se
