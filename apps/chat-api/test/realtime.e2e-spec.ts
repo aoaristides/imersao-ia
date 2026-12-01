@@ -1,0 +1,113 @@
+import { authRoutes } from './support/auth-routes.js';
+import { agingRoutes } from './support/aging-routes.js';
+import {
+  listenTestApp,
+  type ListeningTestApp,
+} from './support/listen-test-app.js';
+import { realtimeRoutes } from './support/realtime-routes.js';
+
+const DAY_IN_MS = 24 * 60 * 60 * 1000;
+
+describe('Tempo real', () => {
+  let listening: ListeningTestApp;
+  let auth: ReturnType<typeof authRoutes>;
+  let aging: ReturnType<typeof agingRoutes>;
+  let realtime: ReturnType<typeof realtimeRoutes>;
+
+  beforeAll(async () => {
+    listening = await listenTestApp();
+    auth = authRoutes(listening.app);
+    aging = agingRoutes(listening.app);
+    realtime = realtimeRoutes(listening);
+  });
+
+  afterEach(() => {
+    realtime.closeAll();
+  });
+
+  afterAll(async () => {
+    await listening.app.close();
+  });
+
+  async function loginNewPerson() {
+    const person = await auth.createPerson();
+    const { token } = await auth.login(person.email, person.password);
+    return { person, token };
+  }
+
+  it('aceita a conexão com Sessão válida e a origem da web', async () => {
+    const { token } = await loginNewPerson();
+
+    const result = await realtime.connect({ token });
+
+    expect(result.connected).toBe(true);
+  });
+
+  it('conecta os sockets de Pessoas diferentes ao mesmo tempo', async () => {
+    const ana = await loginNewPerson();
+    const beto = await loginNewPerson();
+    const anaSocket = await realtime.connectAs(ana.token);
+
+    const betoSocket = await realtime.connectAs(beto.token);
+
+    expect([anaSocket.connected, betoSocket.connected]).toEqual([true, true]);
+  });
+
+  it('põe o socket nas salas da Pessoa e da Sessão', async () => {
+    const { person, token } = await loginNewPerson();
+    const sessionId = await aging.findSessionId(token);
+
+    const { socket } = await realtime.connect({ token });
+
+    expect(realtime.roomsOf(socket).sort()).toEqual(
+      [`person:${person.id}`, `session:${sessionId}`].sort(),
+    );
+  });
+
+  it('recusa sem cookie com unauthenticated', async () => {
+    const result = await realtime.connect();
+
+    expect(result.connected).toBe(false);
+    expect(result.error?.message).toBe('unauthenticated');
+  });
+
+  it('recusa o token desconhecido com unauthenticated', async () => {
+    const result = await realtime.connect({ token: 'token-que-nao-existe' });
+
+    expect(result.connected).toBe(false);
+    expect(result.error?.message).toBe('unauthenticated');
+  });
+
+  it('recusa a Sessão vencida com unauthenticated', async () => {
+    const { token } = await loginNewPerson();
+    await aging.ageSession(token, {
+      expiresAt: new Date(Date.now() - DAY_IN_MS),
+    });
+
+    const result = await realtime.connect({ token });
+
+    expect(result.connected).toBe(false);
+    expect(result.error?.message).toBe('unauthenticated');
+  });
+
+  it('recusa outra origem', async () => {
+    const { token } = await loginNewPerson();
+
+    const result = await realtime.connect({
+      token,
+      origin: 'http://outra-origem.example',
+    });
+
+    expect(result.connected).toBe(false);
+    expect(result.error).toBeDefined();
+  });
+
+  it('recusa a conexão sem origem', async () => {
+    const { token } = await loginNewPerson();
+
+    const result = await realtime.connect({ token, origin: null });
+
+    expect(result.connected).toBe(false);
+    expect(result.error).toBeDefined();
+  });
+});

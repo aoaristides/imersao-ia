@@ -9,6 +9,8 @@ export const envSchema = z.object({
   SESSION_COOKIE_NAME: z.string().min(1),
   // Duração da Sessão, em dias sem uso (LLD, "Valores e configuração").
   SESSION_TTL_DAYS: z.coerce.number().int().min(1).default(30),
+  // Origem da web aceita no handshake do WebSocket (LLD, "Sessão e login", "WebSocket").
+  WEB_ORIGIN: z.url(),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
 });
 

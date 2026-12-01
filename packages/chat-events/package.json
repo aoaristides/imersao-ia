@@ -1,0 +1,12 @@
+{
+  "name": "chat-events",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tipos dos eventos do WebSocket, usados pela chat-api e pela web. Só tipos, sem código de execução.",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts"
+    }
+  }
+}

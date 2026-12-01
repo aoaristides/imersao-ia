@@ -1,7 +1,14 @@
 import { test as base, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
-import { type ChannelRow, insertChannel, insertMessages, insertPerson, type SeedMessage } from "./support/database";
+import {
+  addMember,
+  type ChannelRow,
+  insertChannel,
+  insertMessages,
+  insertPerson,
+  type SeedMessage,
+} from "./support/database";
 import { TEST_PASSWORD, TEST_PASSWORD_HASH, TEST_PERSON_NAME } from "./support/test-person";
 
 export type TestPerson = { id: string; email: string; password: string; name: string };
@@ -19,34 +26,57 @@ type Fixtures = {
   seedMessages: (channelId: string, messages: SeedMessage[]) => Promise<void>;
   /** Cria outra Pessoa de teste, que não entra em nenhum Canal. */
   createOtherPerson: (name: string) => Promise<{ id: string; name: string }>;
+  /** Uma segunda Pessoa de teste, Membro do mesmo `publicChannel` da `person`. */
+  secondPerson: TestPerson;
+  /** Abre um contexto novo do navegador (cookies próprios), entra com a Pessoa e devolve a página. */
+  signInInNewContext: (person: TestPerson) => Promise<Page>;
 };
 
+/** Grava uma Pessoa de teste direto no banco `chat`, com e-mail único e a senha de teste. */
+async function insertTestPerson(): Promise<TestPerson> {
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) {
+    throw new Error("DATABASE_URL não está definida no ambiente dos testes.");
+  }
+  const person: TestPerson = {
+    id: randomUUID(),
+    email: `e2e-${randomUUID()}@teste.local`,
+    password: TEST_PASSWORD,
+    name: TEST_PERSON_NAME,
+  };
+
+  const client = new pg.Client({ connectionString: databaseUrl });
+  await client.connect();
+  try {
+    await client.query(
+      "INSERT INTO people (id, email, name, password_hash) VALUES ($1, $2, $3, $4)",
+      [person.id, person.email, person.name, TEST_PASSWORD_HASH],
+    );
+  } finally {
+    await client.end();
+  }
+  return person;
+}
+
+/**
+ * Entra pelo formulário da tela Entrar e espera a primeira tela logada, já com o WebSocket
+ * conectado: um handshake que chega depois de o teste revogar a Sessão leva a aba a "Entrar" por
+ * conta própria e atropelaria a navegação do teste.
+ */
+async function signIn(page: Page, person: TestPerson): Promise<void> {
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill(person.email);
+  await page.getByLabel("Senha").fill(person.password);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  // Sem Canais, a Home fica em `/`; com Canais, ela abre o primeiro.
+  await page.waitForURL((url) => url.pathname === "/" || url.pathname.startsWith("/conversas/"));
+  await expect(page.locator("[data-realtime]")).toHaveAttribute("data-realtime", "connected");
+}
+
 export const test = base.extend<Fixtures>({
+  // As Pessoas de teste ficam no banco (LLD, "Ambiente de desenvolvimento").
   person: async ({}, provide) => {
-    const databaseUrl = process.env.DATABASE_URL;
-    if (!databaseUrl) {
-      throw new Error("DATABASE_URL não está definida no ambiente dos testes.");
-    }
-    const person: TestPerson = {
-      id: randomUUID(),
-      email: `e2e-${randomUUID()}@teste.local`,
-      password: TEST_PASSWORD,
-      name: TEST_PERSON_NAME,
-    };
-
-    const client = new pg.Client({ connectionString: databaseUrl });
-    await client.connect();
-    try {
-      await client.query(
-        "INSERT INTO people (id, email, name, password_hash) VALUES ($1, $2, $3, $4)",
-        [person.id, person.email, person.name, TEST_PASSWORD_HASH],
-      );
-    } finally {
-      await client.end();
-    }
-
-    // As Pessoas de teste ficam no banco (LLD, "Ambiente de desenvolvimento").
-    await provide(person);
+    await provide(await insertTestPerson());
   },
 
   createChannel: async ({ person }, provide) => {
@@ -65,13 +95,26 @@ export const test = base.extend<Fixtures>({
     await provide(insertPerson);
   },
 
+  secondPerson: async ({ publicChannel }, provide) => {
+    const secondPerson = await insertTestPerson();
+    await addMember(publicChannel.id, secondPerson.id);
+    await provide(secondPerson);
+  },
+
+  signInInNewContext: async ({ browser, baseURL, timezoneId }, provide) => {
+    const contexts: { close: () => Promise<void> }[] = [];
+    await provide(async (person) => {
+      const context = await browser.newContext({ baseURL, timezoneId });
+      contexts.push(context);
+      const page = await context.newPage();
+      await signIn(page, person);
+      return page;
+    });
+    await Promise.all(contexts.map((context) => context.close()));
+  },
+
   loggedInPage: async ({ page, person }, provide) => {
-    await page.goto("/entrar");
-    await page.getByLabel("E-mail").fill(person.email);
-    await page.getByLabel("Senha").fill(person.password);
-    await page.getByRole("button", { name: "Entrar" }).click();
-    // Sem Canais, a Home fica em `/`; com Canais, ela abre o primeiro.
-    await page.waitForURL((url) => url.pathname === "/" || url.pathname.startsWith("/conversas/"));
+    await signIn(page, person);
     await provide(page);
   },
 });

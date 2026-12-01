@@ -1,0 +1,69 @@
+// Contrato dos eventos do WebSocket (spec da F03, "Eventos"). Só tipos: o pacote não tem código de
+// execução. Os campos ficam em `snake_case`, como no REST.
+
+/** A Mensagem como a API do chat a mostra, no REST e nos eventos. */
+export interface MessagePayload {
+  id: string;
+  conversation_id: string;
+  client_id: string;
+  author: { id: string; name: string };
+  body: string;
+  created_at: string;
+}
+
+/** Quem está digitando, como as outras abas recebem. */
+export interface TypingPerson {
+  id: string;
+  name: string;
+}
+
+/** Resposta de `conversation.open`: `ok` ou a Conversa que a Pessoa não pode abrir. */
+export type ConversationOpenAck = { status: "ok" } | { status: "conversation_not_found" };
+
+/** `message.created`: `event_id` é o cursor, ausente se o Redis falhou. */
+export interface MessageCreatedEvent {
+  event_id?: string;
+  message: MessagePayload;
+}
+
+/** `sync`: o cursor atual e se o cliente deve recarregar tudo (`reset`). */
+export interface SyncEvent {
+  cursor: string;
+  reset: boolean;
+}
+
+/** `typing.start` e `typing.stop` enviados pela aba. */
+export interface TypingFromClient {
+  conversation_id: string;
+}
+
+/** `typing.start` e `typing.stop` repassados às outras abas. */
+export interface TypingToClients {
+  conversation_id: string;
+  person: TypingPerson;
+}
+
+/** Carga do `auth` do handshake. */
+export interface HandshakeAuth {
+  cursor?: string;
+}
+
+/** Eventos da API para a aba. */
+export interface ServerToClientEvents {
+  "message.created": (event: MessageCreatedEvent) => void;
+  sync: (event: SyncEvent) => void;
+  "session.ended": () => void;
+  "typing.start": (event: TypingToClients) => void;
+  "typing.stop": (event: TypingToClients) => void;
+}
+
+/** Eventos da aba para a API. */
+export interface ClientToServerEvents {
+  "conversation.open": (
+    payload: { conversation_id: string },
+    ack: (response: ConversationOpenAck) => void,
+  ) => void;
+  "conversation.close": (payload: { conversation_id: string }) => void;
+  "typing.start": (payload: TypingFromClient) => void;
+  "typing.stop": (payload: TypingFromClient) => void;
+}

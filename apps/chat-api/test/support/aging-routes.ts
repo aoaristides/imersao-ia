@@ -34,6 +34,18 @@ export function agingRoutes(app: INestApplication) {
       }
     },
 
+    /** O id da Sessão do token. Falha sozinho se a linha não existe. */
+    async findSessionId(token: string): Promise<string> {
+      const rows = await dataSource.query<{ id: string }[]>(
+        'SELECT id FROM sessions WHERE token_hash = $1',
+        [hashToken(token)],
+      );
+      if (rows.length === 0) {
+        throw new Error('A Sessão do token não existe.');
+      }
+      return rows[0].id;
+    },
+
     /** Lê as datas da Sessão do token, ou `null` se a linha não existe. */
     async findSession(token: string): Promise<StoredSession | null> {
       const rows = await dataSource.query<
