@@ -20,21 +20,21 @@ de fato, a Conversa recarrega as mais recentes sem perder o texto da caixa de me
 
 **Bloqueada por:** 03 (Pílula de novas mensagens), 05 (Faixa de conexão e queda percebida)
 
-- [ ] **CA1** · O serviço `redis` (`redis:8`) entra no compose, com healthcheck e volume, e a
+- [x] **CA1** · O serviço `redis` (`redis:8`) entra no compose, com healthcheck e volume, e a
   `chat-api` depende dele. `REDIS_URL` e `TEST_REDIS_URL` entram no schema de configuração. A tabela
   de serviços do `AGENTS.md` da raiz e o LLD, "Ambiente de desenvolvimento", ganham a linha.
-- [ ] **CA2** · Cada evento entra no stream da Pessoa com o corte da `retenção dos eventos de
+- [x] **CA2** · Cada evento entra no stream da Pessoa com o corte da `retenção dos eventos de
   reconexão`, e o `message.created` leva o cursor `<época>:<id>`.
-- [ ] **CA3** · A conexão segue a ordem da spec: salas, reenvio depois do cursor, `sync`. O `reset`
+- [x] **CA3** · A conexão segue a ordem da spec: salas, reenvio depois do cursor, `sync`. O `reset`
   só vem na primeira conexão, com época diferente ou com o corte posterior ao cursor.
-- [ ] **CA4** · O provedor guarda o cursor em memória, manda-o no handshake e, até o `sync`, aplica
+- [x] **CA4** · O provedor guarda o cursor em memória, manda-o no handshake e, até o `sync`, aplica
   os eventos em ordem de id de evento, sem repetir. As Mensagens recuperadas seguem a regra da
   pílula.
-- [ ] **CA5** · Com o Redis fora, o envio responde 201, o evento sai sem `event_id` e um `error` vai
+- [x] **CA5** · Com o Redis fora, o envio responde 201, o evento sai sem `event_id` e um `error` vai
   para o log. A reconexão seguinte responde `reset`.
-- [ ] **CA6** · Os testes de ponta a ponta da API provam o reenvio em ordem, o `reset` sem cursor,
+- [x] **CA6** · Os testes de ponta a ponta da API provam o reenvio em ordem, o `reset` sem cursor,
   com outra época e com o corte posterior ao cursor, e o Redis fora.
-- [ ] **CA7** · O Playwright prova a queda curta com `setOffline`: a outra Pessoa envia, a Mensagem
+- [x] **CA7** · O Playwright prova a queda curta com `setOffline`: a outra Pessoa envia, a Mensagem
   aparece uma vez e sem recarregar. Prova também a época apagada no Redis durante a queda: a Conversa
   recarrega as mais recentes e mantém o texto da caixa. O serviço `e2e` ganha `REDIS_URL`.
 - [ ] **CA8** · O roteiro manual está nesta pasta: a nota 100 de Acessibilidade do Lighthouse na

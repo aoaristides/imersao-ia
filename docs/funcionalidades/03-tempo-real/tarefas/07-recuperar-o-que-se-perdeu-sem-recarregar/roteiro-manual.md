@@ -4,8 +4,31 @@ Feito por uma pessoa, no Chrome da máquina, com o ambiente de desenvolvimento d
 raiz, "Subir e derrubar"). Cobre o que os testes automáticos não alcançam: a nota do Lighthouse e
 uma queda de verdade da rede e do computador (spec da F03, "Decisões de teste").
 
-**Situação:** a rodar por uma pessoa. O agente que implementou a tarefa não tem como desligar o
-Wi-Fi nem suspender o computador, e a nota do Lighthouse é lida no Chrome DevTools da máquina.
+**Situação:** o passo 1 (Lighthouse) foi medido pelo agente que implementou a tarefa, com nota 100
+(resultado abaixo). Os passos 2 e 3 estão a rodar por uma pessoa: o agente não tem como desligar o
+Wi-Fi nem suspender o computador.
+
+## Medição do Lighthouse (passo 1, feita pelo agente)
+
+| Item | Valor |
+| --- | --- |
+| Data | 2026-12-01 |
+| Lighthouse | 12.8.2 (`lighthouse@12`, instalado no contêiner `e2e`) |
+| Modo | snapshot da API de user flow (`snapshot` do Lighthouse), desktop, só Acessibilidade |
+| Navegador | Chromium do Playwright, sem interface, com a porta de depuração 9222 |
+| Página | `http://localhost:3000/conversas/<id>` de um Canal `e2e-`, com 40 Mensagens, a Pessoa de teste logada |
+| Estado auditado | lista rolada para cima com a pílula "Novas mensagens" na tela, e a rede em offline com a faixa "Sem conexão em tempo real. Reconectando…" visível (as duas conferidas pelo teste antes da auditoria) |
+| Nota | **100**, com 24 auditorias aprovadas e nenhuma reprovada |
+
+Relatório: [capturas/lighthouse-conversa-faixa-e-pilula.html](capturas/lighthouse-conversa-faixa-e-pilula.html).
+
+Como foi feito: um teste temporário do Playwright (apagado depois) abriu o Chromium com a porta 9222,
+entrou com a Pessoa de teste, semeou as Mensagens, rolou a lista para cima, fez a outra Pessoa
+enviar uma Mensagem (a pílula aparece), pôs o contexto offline (a faixa aparece em 3 s) e chamou um
+script que se ligou ao navegador pela porta 9222 (`puppeteer-core`, que vem com o Lighthouse) e rodou
+`snapshot` na página aberta. O modo de navegação do Lighthouse recarregaria a página e perderia a
+faixa e a pílula, e é por isso que foi usado o snapshot. O passo 1 abaixo, no Chrome da máquina,
+continua válido para quem quiser repeti-lo à mão.
 
 ## Preparação
 
@@ -32,6 +55,7 @@ Wi-Fi nem suspender o computador, e a nota do Lighthouse é lida no Chrome DevTo
 2. Religar a rede.
    - Esperado: a faixa some, o socket volta sozinho, e a Mensagem que falhou pode ser reenviada por
      "Tentar de novo" sem duplicar.
+
 ## 3. Computador suspenso
 
 1. Suspender o computador por 1 min, com a segunda conta enviando uma Mensagem de outro aparelho
@@ -44,6 +68,6 @@ Wi-Fi nem suspender o computador, e a nota do Lighthouse é lida no Chrome DevTo
 
 | Passo | Resultado | Quem | Data |
 | --- | --- | --- | --- |
-| 1. Lighthouse (nota) | A preencher | | |
+| 1. Lighthouse (nota) | 100, pelo snapshot do Lighthouse 12.8.2 (acima); repetir à mão é opcional | Agente | 2026-12-01 |
 | 2. Wi-Fi desligado por 1 min | A preencher | | |
 | 3. Computador suspenso por 1 min | A preencher | | |
