@@ -79,6 +79,33 @@ describe("bindConnection", () => {
     expect(states).toEqual(["disconnected", "connecting"]);
   });
 
+  it("vai para Entrar uma vez só com o session.ended seguido da desconexão pelo servidor, sem reconectar", () => {
+    socket.succeed();
+
+    socket.emit("session.ended");
+    socket.emit("disconnect", "io server disconnect");
+
+    expect(unauthenticated).toBe(1);
+    expect(socket.connectCalls).toBe(1);
+  });
+
+  it("vai para Entrar quando o servidor desconecta, sem reconectar", () => {
+    socket.succeed();
+
+    socket.emit("disconnect", "io server disconnect");
+
+    expect(unauthenticated).toBe(1);
+    expect(socket.connectCalls).toBe(1);
+  });
+
+  it("não vai para Entrar numa queda do transporte", () => {
+    socket.succeed();
+
+    socket.emit("disconnect", "transport close");
+
+    expect(unauthenticated).toBe(0);
+  });
+
   it("deixa o Manager reconectar sozinho num erro de transporte", () => {
     socket.active = true;
 

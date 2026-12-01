@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomBytes, randomUUIDv7 } from 'node:crypto';
@@ -44,6 +44,9 @@ export function hashToken(token: string): string {
 /** Entrar e verificar a Sessão (LLD, "Estados e regras", "Sessão e login"). */
 @Injectable()
 export class SessionsService {
+  private readonly logger = new Logger(SessionsService.name);
+  private readonly endedListeners = new Set<(sessionId: string) => void>();
+
   constructor(
     @InjectRepository(Session) private readonly sessions: Repository<Session>,
     @Inject(PeopleService) private readonly people: PeopleService,
@@ -144,9 +147,32 @@ export class SessionsService {
     return { sessionId: session.id, person: this.toSessionPerson(person) };
   }
 
-  /** Sai: apaga a Sessão apresentada. As outras Sessões da Pessoa continuam valendo. */
+  /**
+   * Sai: apaga a Sessão apresentada e avisa os ouvintes de que ela acabou. As outras Sessões da
+   * Pessoa continuam valendo.
+   */
   async logout(sessionId: string): Promise<void> {
     await this.sessions.delete({ id: sessionId });
+    for (const listener of this.endedListeners) {
+      try {
+        listener(sessionId);
+      } catch (error) {
+        // O sair já valeu: um ouvinte com defeito não desfaz a resposta nem para os outros.
+        this.logger.error('Falha ao avisar que a Sessão acabou.', error);
+      }
+    }
+  }
+
+  /**
+   * Assina o aviso de que uma Sessão acabou pelo sair (`logout`). O tempo real o usa para
+   * desconectar os sockets dela; o módulo dele importa este, então o aviso evita o ciclo inverso.
+   * Devolve a função que cancela a assinatura.
+   */
+  onSessionEnded(listener: (sessionId: string) => void): () => void {
+    this.endedListeners.add(listener);
+    return () => {
+      this.endedListeners.delete(listener);
+    };
   }
 
   /** Apaga todas as Sessões da Pessoa e devolve quantas eram. */

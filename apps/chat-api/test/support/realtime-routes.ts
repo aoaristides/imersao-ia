@@ -125,6 +125,28 @@ export function realtimeRoutes(listening: ListeningTestApp) {
       return received;
     },
 
+    /** Guarda, em ordem, os `session.ended` e `disconnect` do socket daqui em diante. */
+    collectLifecycle(socket: TestClientSocket): ('session.ended' | 'disconnect')[] {
+      const received: ('session.ended' | 'disconnect')[] = [];
+      socket.on('session.ended', () => received.push('session.ended'));
+      socket.on('disconnect', () => received.push('disconnect'));
+      return received;
+    },
+
+    /** Guarda os cursores dos `sync` não `reset` que o socket receber daqui em diante (sentinelas). */
+    collectSyncCursors(socket: TestClientSocket): (string | null)[] {
+      const received: (string | null)[] = [];
+      socket.on('sync', (event) => {
+        if (!event.reset) received.push(event.cursor);
+      });
+      return received;
+    },
+
+    /** Roda a reconferência periódica das Sessões agora, em vez de esperar o intervalo (acesso interno). */
+    recheckSessions(): Promise<void> {
+      return app.get(RealtimeGateway).recheckSessions();
+    },
+
     /** Conecta e falha sozinho se for recusado. */
     async connectAs(token: string): Promise<TestClientSocket> {
       const result = await this.connect({ token });

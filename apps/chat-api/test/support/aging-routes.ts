@@ -34,6 +34,13 @@ export function agingRoutes(app: INestApplication) {
       }
     },
 
+    /** Apaga a linha da Sessão do token, como o comando de contas ao revogar (outro processo). */
+    async revokeSession(token: string): Promise<void> {
+      await dataSource.query('DELETE FROM sessions WHERE token_hash = $1', [
+        hashToken(token),
+      ]);
+    },
+
     /** O id da Sessão do token. Falha sozinho se a linha não existe. */
     async findSessionId(token: string): Promise<string> {
       const rows = await dataSource.query<{ id: string }[]>(

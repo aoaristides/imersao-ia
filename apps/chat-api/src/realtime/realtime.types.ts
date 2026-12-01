@@ -5,6 +5,8 @@ import type { SessionPerson } from '../sessions/sessions.service.js';
 /** O que o handshake grava em `socket.data`: a Sessão e a Pessoa verificadas. */
 export interface SocketData {
   sessionId: string;
+  /** O token do cookie, para a reconferência verificar a Sessão de novo. Nunca vai ao cliente. */
+  token: string;
   person: SessionPerson;
   /** A Conversa que esta aba abriu (`conversation.open`), a única em cuja sala ela está. */
   conversationId?: string;

@@ -5,3 +5,10 @@
  */
 export const PING_INTERVAL_MS = 10_000;
 export const PING_TIMEOUT_MS = 5_000;
+
+/**
+ * Intervalo de reconferência da Sessão no WebSocket (LLD, "Valores e configuração"): a cada volta,
+ * a API reconfere a Sessão dos sockets conectados, que é o teto para uma Sessão revogada ou vencida
+ * derrubar a aba. Constante, sem variável de ambiente.
+ */
+export const SESSION_RECHECK_INTERVAL_MS = 60_000;
