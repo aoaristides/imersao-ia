@@ -11,6 +11,28 @@ export interface MessagePayload {
   created_at: string;
 }
 
+/** Os tipos de Conversa que existem: o Canal público e o Canal privado. */
+export type ConversationKind = "public_channel" | "private_channel";
+
+/** A Conversa como a API do chat a mostra, no REST e nos eventos. */
+export interface ConversationPayload {
+  id: string;
+  kind: ConversationKind;
+  name: string | null;
+  topic: string | null;
+  member_count: number;
+}
+
+/**
+ * `conversation.member_added`: Membros entraram na Conversa. `person_ids` são as Pessoas que
+ * entraram agora; `event_id` é o cursor, ausente se o Redis falhou.
+ */
+export interface ConversationMemberAddedEvent {
+  event_id?: string;
+  conversation: ConversationPayload;
+  person_ids: string[];
+}
+
 /** Quem está digitando, como as outras abas recebem. */
 export interface TypingPerson {
   id: string;
@@ -54,6 +76,7 @@ export interface HandshakeAuth {
 /** Eventos da API para a aba. */
 export interface ServerToClientEvents {
   "message.created": (event: MessageCreatedEvent) => void;
+  "conversation.member_added": (event: ConversationMemberAddedEvent) => void;
   sync: (event: SyncEvent) => void;
   "session.ended": () => void;
   "typing.start": (event: TypingToClients) => void;

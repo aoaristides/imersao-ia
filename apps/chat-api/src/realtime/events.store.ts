@@ -1,20 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import type { MessagePayload } from 'chat-events';
 import type { RedisConnection } from '../redis/redis-client.js';
 import { REDIS_CLIENT } from '../redis/redis.tokens.js';
 import { EVENTS_RETENTION_MS } from './realtime-values.js';
+import type { StoredEvent } from './stored-event.js';
 
 const EPOCH_KEY = 'events:epoch';
 
 /** O id do stream que não existe ou ainda não teve evento. */
 const EMPTY_STREAM_ID = '0-0';
-
-/** O evento como fica guardado no stream da Pessoa. */
-export interface StoredEvent {
-  type: 'message.created';
-  message: MessagePayload;
-}
 
 /** Um evento guardado com o cursor dele (`<época>:<id do stream>`). */
 export interface RecoveredEvent {
@@ -102,20 +96,37 @@ export class EventsStore {
    * de cada uma, na ordem de `personIds`.
    */
   async append(personIds: string[], event: StoredEvent): Promise<string[]> {
+    return this.appendEach(personIds.map((personId) => ({ personId, event })));
+  }
+
+  /**
+   * Como `append`, com um evento por Pessoa (a carga do `conversation.member_added` muda de uma
+   * Pessoa para outra). O mesmo objeto de evento é serializado uma vez só.
+   */
+  async appendEach(
+    entries: { personId: string; event: StoredEvent }[],
+  ): Promise<string[]> {
     const epoch = await this.epoch();
     const minId = String(Date.now() - EVENTS_RETENTION_MS);
-    const json = JSON.stringify(event);
+    const serialized = new Map<StoredEvent, string>();
     const ids = await this.redis.commands(
-      personIds.map((personId) => [
-        'XADD',
-        streamKey(personId),
-        'MINID',
-        '~',
-        minId,
-        '*',
-        'event',
-        json,
-      ]),
+      entries.map(({ personId, event }) => {
+        let json = serialized.get(event);
+        if (json === undefined) {
+          json = JSON.stringify(event);
+          serialized.set(event, json);
+        }
+        return [
+          'XADD',
+          streamKey(personId),
+          'MINID',
+          '~',
+          minId,
+          '*',
+          'event',
+          json,
+        ];
+      }),
     );
     return ids.map((id) => `${epoch}:${String(id)}`);
   }

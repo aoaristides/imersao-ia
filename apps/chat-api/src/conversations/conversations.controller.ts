@@ -10,6 +10,7 @@ import {
 import { AuthGuard } from '../sessions/auth.guard.js';
 import { CurrentPerson } from '../sessions/current-person.decorator.js';
 import type { SessionPerson } from '../sessions/sessions.service.js';
+import { ChannelCreationService } from './channel-creation.service.js';
 import {
   toConversationResponse,
   type ConversationResponse,
@@ -23,6 +24,8 @@ export class ConversationsController {
   constructor(
     @Inject(ConversationsService)
     private readonly conversations: ConversationsService,
+    @Inject(ChannelCreationService)
+    private readonly channelCreation: ChannelCreationService,
   ) {}
 
   @Get()
@@ -42,14 +45,16 @@ export class ConversationsController {
     @CurrentPerson() person: SessionPerson,
     @Body() dto: CreateConversationDto,
   ): Promise<{ conversation: ConversationResponse }> {
-    const { conversation, memberCount } =
-      await this.conversations.createChannel(person.id, {
+    const conversation = await this.channelCreation.createChannelAndPublish(
+      person.id,
+      {
         kind: dto.kind,
         name: dto.name,
         topic: dto.topic,
         clientId: dto.client_id,
-      });
-    return { conversation: toConversationResponse(conversation, memberCount) };
+      },
+    );
+    return { conversation };
   }
 
   @Get(':id')

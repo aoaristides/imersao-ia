@@ -16,6 +16,7 @@ import { UnauthenticatedError } from '../sessions/unauthenticated.error.js';
 import { EventsStore, parseCursor } from './events.store.js';
 import { SESSION_RECHECK_INTERVAL_MS } from './realtime-values.js';
 import { SocketAuthMiddleware } from './socket-auth.middleware.js';
+import { emitStoredEvent } from './stored-event.js';
 import {
   conversationRoom,
   personRoom,
@@ -161,10 +162,7 @@ export class RealtimeGateway
       const reset = read.lost;
       if (!reset) {
         for (const { eventId, event } of read.events) {
-          client.emit('message.created', {
-            event_id: eventId,
-            message: event.message,
-          });
+          emitStoredEvent(client, event, eventId);
         }
       }
       client.emit('sync', { cursor: read.cursor, reset });

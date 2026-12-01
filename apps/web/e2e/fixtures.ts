@@ -69,18 +69,17 @@ async function insertTestPerson(name: string = TEST_PERSON_NAME): Promise<TestPe
 }
 
 /**
- * Espera a aba conectar e, numa Conversa, as leituras pendentes terminarem. O `sync` com `reset`
- * de toda conexão faz a Conversa reler a página mais recente do histórico (`GET
- * /api/conversations/<id>/messages`), e só se a leitura acontece, pois o `sync` pode chegar antes
- * de a Conversa assinar. Um teste que revoga a Sessão antes dessa leitura a faz responder 401 e
- * leva a aba a "Entrar" por conta própria, atropelando o passo seguinte. O WebSocket não conta
- * para o `networkidle`, então a espera cobre só as requisições HTTP.
+ * Espera a aba conectar e as leituras pendentes terminarem. O `sync` com `reset` de toda conexão
+ * faz a barra lateral reler a lista de Conversas (`GET /api/conversations`) e, numa Conversa, o
+ * histórico reler a página mais recente (`GET /api/conversations/<id>/messages`), e só se a leitura
+ * acontece, pois o `sync` pode chegar antes de a tela assinar. Um teste que revoga a Sessão antes
+ * dessas leituras as faz responder 401 e leva a aba a "Entrar" por conta própria, atropelando o
+ * passo seguinte. O WebSocket não conta para o `networkidle`, então a espera cobre só as
+ * requisições HTTP.
  */
 async function waitForConnectedAndIdle(page: Page): Promise<void> {
   await expect(page.locator("[data-realtime]")).toHaveAttribute("data-realtime", "connected");
-  if (new URL(page.url()).pathname.startsWith("/conversas/")) {
-    await page.waitForLoadState("networkidle");
-  }
+  await page.waitForLoadState("networkidle");
 }
 
 /**

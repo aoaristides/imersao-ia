@@ -1,13 +1,11 @@
+import type { ConversationPayload } from 'chat-events';
 import type { Conversation } from './conversation.entity.js';
 
-/** A Conversa como a API a mostra (campos em `snake_case`). */
-export interface ConversationResponse {
-  id: string;
-  kind: string;
-  name: string | null;
-  topic: string | null;
-  member_count: number;
-}
+/**
+ * A Conversa como a API a mostra (campos em `snake_case`). O dono do formato é o pacote
+ * `chat-events`, que o WebSocket também usa: o `tsc` acusa se a API divergir dele.
+ */
+export type ConversationResponse = ConversationPayload;
 
 export function toConversationResponse(
   conversation: Conversation,

@@ -1,9 +1,16 @@
 "use client";
 
-import type { ClientToServerEvents, MessageCreatedEvent, ServerToClientEvents, SyncEvent } from "chat-events";
+import type {
+  ClientToServerEvents,
+  ConversationMemberAddedEvent,
+  MessageCreatedEvent,
+  ServerToClientEvents,
+  SyncEvent,
+} from "chat-events";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import type { Message } from "@/app/services/chat-api";
+import { type ConversationAdded, conversationAddedFromEvent } from "@/app/utils/conversation-list";
 import { createEventSequencer, type EventSequencer } from "@/app/utils/event-cursor";
 import { messageFromPayload } from "@/app/utils/message-event";
 import { bindConnection, type ConnectionSocket, type RealtimeState } from "@/app/utils/realtime-connection";
@@ -33,8 +40,18 @@ type RealtimeContextValue = {
 
 export type RealtimeHandlers = {
   onMessage?: (message: Message) => void;
+  /** Membros entraram numa Conversa (`conversation.member_added`), na forma do web. */
+  onConversationAdded?: (event: ConversationAdded) => void;
   onSync?: (event: SyncEvent) => void;
 };
+
+/**
+ * Os eventos guardados por Pessoa, com o nome de cada um: entram numa fila só, na ordem do cursor,
+ * porque o cursor da aba é um só para todos os tipos.
+ */
+type StoredRealtimeEvent =
+  | ({ name: "message.created" } & MessageCreatedEvent)
+  | ({ name: "conversation.member_added" } & ConversationMemberAddedEvent);
 
 const RealtimeContext = createContext<RealtimeContextValue | null>(null);
 
@@ -59,11 +76,18 @@ export function RealtimeProvider({ chatApiUrl, children }: RealtimeProviderProps
 
   // A ordem dos eventos e o cursor desta aba, em memória: ao reconectar, o cursor vai no handshake
   // e a API reenvia o que veio depois dele. Nasce na primeira chamada e fica pela vida da aba.
-  const sequencerRef = useRef<EventSequencer<MessageCreatedEvent> | null>(null);
-  const getSequencer = useCallback((): EventSequencer<MessageCreatedEvent> => {
+  const sequencerRef = useRef<EventSequencer<StoredRealtimeEvent> | null>(null);
+  const getSequencer = useCallback((): EventSequencer<StoredRealtimeEvent> => {
     if (!sequencerRef.current) {
-      sequencerRef.current = createEventSequencer<MessageCreatedEvent>(({ message: payload }) => {
-        const message = messageFromPayload(payload);
+      sequencerRef.current = createEventSequencer<StoredRealtimeEvent>((event) => {
+        if (event.name === "conversation.member_added") {
+          const added = conversationAddedFromEvent(event);
+          for (const handlers of [...handlersRef.current]) {
+            handlers.onConversationAdded?.(added);
+          }
+          return;
+        }
+        const message = messageFromPayload(event.message);
         recentRef.current.set(
           message.conversationId,
           rememberMessage(recentRef.current.get(message.conversationId) ?? [], message),
@@ -111,7 +135,10 @@ export function RealtimeProvider({ chatApiUrl, children }: RealtimeProviderProps
   useEffect(() => {
     const socket = getSocket();
     const sequencer = getSequencer();
-    const onMessageCreated = (event: MessageCreatedEvent) => sequencer.receive(event);
+    const onMessageCreated = (event: MessageCreatedEvent) =>
+      sequencer.receive({ name: "message.created", ...event });
+    const onConversationMemberAdded = (event: ConversationMemberAddedEvent) =>
+      sequencer.receive({ name: "conversation.member_added", ...event });
     const onSyncEvent = (event: SyncEvent) => {
       sequencer.sync(event);
       for (const handlers of [...handlersRef.current]) {
@@ -120,10 +147,12 @@ export function RealtimeProvider({ chatApiUrl, children }: RealtimeProviderProps
     };
     const onDisconnect = () => sequencer.disconnect();
     socket.on("message.created", onMessageCreated);
+    socket.on("conversation.member_added", onConversationMemberAdded);
     socket.on("sync", onSyncEvent);
     socket.on("disconnect", onDisconnect);
     return () => {
       socket.off("message.created", onMessageCreated);
+      socket.off("conversation.member_added", onConversationMemberAdded);
       socket.off("sync", onSyncEvent);
       socket.off("disconnect", onDisconnect);
     };

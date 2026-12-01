@@ -9,11 +9,11 @@ import type { Conversation } from "@/app/services/chat-api";
 
 /**
  * A SidebarAction "Adicionar canal", no fim da seção "Canais": abre o diálogo "Criar canal". Criado
- * o Canal, o diálogo fecha e leva a Pessoa a `/conversas/<id>`; o `router.refresh` faz a barra
- * lateral, renderizada no servidor, mostrar o Canal novo. Esc ou o X fecham sem criar e devolvem o
- * foco aqui, mas não enquanto o pedido está em andamento.
+ * o Canal, o diálogo fecha e leva a Pessoa a `/conversas/<id>`; `onCreated` põe o Canal na lista da
+ * barra lateral na hora (o evento do tempo real, que chega depois, não o repete). Esc ou o X
+ * fecham sem criar e devolvem o foco aqui, mas não enquanto o pedido está em andamento.
  */
-export function AddChannelAction() {
+export function AddChannelAction({ onCreated }: { onCreated: (conversation: Conversation) => void }) {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -33,9 +33,9 @@ export function AddChannelAction() {
   function handleCreated(conversation: Conversation) {
     wasCreatedRef.current = true;
     setIsOpen(false);
+    onCreated(conversation);
     startTransition(() => {
       router.push(`/conversas/${conversation.id}`);
-      router.refresh();
     });
   }
 

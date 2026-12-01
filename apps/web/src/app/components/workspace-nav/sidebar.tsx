@@ -1,40 +1,29 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { AddChannelAction } from "@/app/components/workspace-nav/add-channel-action";
+import { ChannelList } from "@/app/components/workspace-nav/channel-list";
 import { SidebarError } from "@/app/components/workspace-nav/sidebar-error";
-import { SidebarRow } from "@/app/components/workspace-nav/sidebar-row";
-import { SidebarSection } from "@/app/components/workspace-nav/sidebar-section";
 import { SidebarSkeleton } from "@/app/components/workspace-nav/sidebar-skeleton";
-import { listConversations } from "@/app/services/chat-api";
+import { getCurrentPerson, listConversations } from "@/app/services/chat-api";
 import { getSessionToken } from "@/app/services/session-cookie";
 import { REQUESTED_PATH_HEADER, sessionExpiredPathFor } from "@/app/utils/return-path";
 
 /** A lista de Canais: lê a API, e a falha vira o erro da barra lateral, sem derrubar o resto. */
 async function SidebarChannels() {
   const token = await getSessionToken();
-  const result = token ? await listConversations(token) : null;
-  if (result?.status === "unauthenticated") {
+  if (!token) {
+    return <SidebarError />;
+  }
+  // A Pessoa da Sessão já foi lida pelo layout: a leitura memorizada não chama a API de novo.
+  const [result, session] = await Promise.all([listConversations(token), getCurrentPerson(token)]);
+  if (result.status === "unauthenticated") {
     redirect(sessionExpiredPathFor((await headers()).get(REQUESTED_PATH_HEADER)));
   }
-  if (result?.status !== "ok") {
+  if (result.status !== "ok" || session.status !== "ok") {
     return <SidebarError />;
   }
 
-  return (
-    <SidebarSection title="Canais">
-      <ul className="space-y-px">
-        {result.conversations.map((channel) => (
-          <li key={channel.id}>
-            <SidebarRow href={`/conversas/${channel.id}`} name={channel.name ?? ""} kind={channel.kind} />
-          </li>
-        ))}
-        <li>
-          <AddChannelAction />
-        </li>
-      </ul>
-    </SidebarSection>
-  );
+  return <ChannelList initialConversations={result.conversations} personId={session.person.id} />;
 }
 
 /**
