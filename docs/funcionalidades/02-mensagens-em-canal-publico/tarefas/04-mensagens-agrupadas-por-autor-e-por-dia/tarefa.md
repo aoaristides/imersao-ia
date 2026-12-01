@@ -1,6 +1,6 @@
 # 04: Mensagens agrupadas por autor e por dia
 
-**Status:** em andamento
+**Status:** concluída
 
 **O que construir:** a Pessoa lê o Canal como uma conversa:
 - as Mensagens seguidas do mesmo autor aparecem juntas, sem repetir nome e avatar;
@@ -38,6 +38,6 @@ Referências:
   virada de ano e as bordas exatas do intervalo.
 - [x] **CA6** · O Playwright prova a forma compacta e o divisor com Mensagens em datas conhecidas,
   o link abrindo em outra aba e um texto com marcação HTML aparecendo como texto.
-- [ ] **CA7** · A validação visual de "Mensagem / Completa", "Mensagem / Compacta" e do divisor,
+- [x] **CA7** · A validação visual de "Mensagem / Completa", "Mensagem / Compacta" e do divisor,
   nos dois temas, e o roteiro manual com a nota 100 de Acessibilidade do Lighthouse na Conversa
   estão registrados na pasta desta tarefa.
