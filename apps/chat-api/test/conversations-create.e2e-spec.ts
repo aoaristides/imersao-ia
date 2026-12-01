@@ -351,50 +351,67 @@ describe('Criação de Canal público', () => {
       expect(response.body.code).toBe('channel_name_taken');
     });
 
-    it('quem não é Membro não vê o Canal privado em lista nem rota', async () => {
+    /** Um Canal privado do dono e uma Pessoa de fora, ambos com Sessão. */
+    async function privateChannelWithOutsider() {
       const owner = await signIn();
       const outsider = await signIn();
-      const privateChannel = await createOrFail(owner.cookie, {
+      const channel = await createOrFail(owner.cookie, {
         kind: 'private_channel',
         name: uniqueChannelName('privado'),
         client_id: randomUUID(),
       });
-      const missingId = randomUUID();
-      const asOutsider = (path: string) =>
-        request(app.getHttpServer()).get(path).set('Cookie', outsider.cookie);
+      return { channel, outsider };
+    }
 
-      const [list, detail, history, missing] = await Promise.all([
-        asOutsider('/v1/conversations'),
-        asOutsider(`/v1/conversations/${privateChannel.id}`),
-        asOutsider(`/v1/conversations/${privateChannel.id}/messages`),
-        asOutsider(`/v1/conversations/${missingId}`),
-      ]);
-      const send = await request(app.getHttpServer())
-        .post(`/v1/conversations/${privateChannel.id}/messages`)
-        .set('Cookie', outsider.cookie)
-        .send({ client_id: randomUUID(), body: 'oi' });
-      const ownerList = await request(app.getHttpServer())
+    it('quem não é Membro não vê o Canal privado na lista', async () => {
+      const { channel, outsider } = await privateChannelWithOutsider();
+
+      const response = await request(app.getHttpServer())
         .get('/v1/conversations')
-        .set('Cookie', owner.cookie);
+        .set('Cookie', outsider.cookie);
 
-      const listedIds = (list.body.conversations as { id: string }[]).map(
+      const listedIds = (response.body.conversations as { id: string }[]).map(
         (conversation) => conversation.id,
       );
-      expect(listedIds).not.toContain(privateChannel.id);
-      expect(
-        (ownerList.body.conversations as { id: string }[]).map((c) => c.id),
-      ).toContain(privateChannel.id);
-      expect([detail.status, history.status, send.status]).toEqual([
-        404, 404, 404,
-      ]);
-      expect(detail.body).toEqual(missing.body);
-      expect(
-        [detail.body, history.body, send.body].map((body) => body.code),
-      ).toEqual([
-        'conversation_not_found',
-        'conversation_not_found',
-        'conversation_not_found',
-      ]);
+      expect(response.status).toBe(200);
+      expect(listedIds).not.toContain(channel.id);
     });
+
+    it.each([
+      [
+        'a Conversa por id',
+        (id: string, cookie: string) =>
+          request(app.getHttpServer())
+            .get(`/v1/conversations/${id}`)
+            .set('Cookie', cookie),
+      ],
+      [
+        'o histórico',
+        (id: string, cookie: string) =>
+          request(app.getHttpServer())
+            .get(`/v1/conversations/${id}/messages`)
+            .set('Cookie', cookie),
+      ],
+      [
+        'o envio de Mensagem',
+        (id: string, cookie: string) =>
+          request(app.getHttpServer())
+            .post(`/v1/conversations/${id}/messages`)
+            .set('Cookie', cookie)
+            .send({ client_id: randomUUID(), body: 'oi' }),
+      ],
+    ])(
+      'quem não é Membro recebe, em %s, o mesmo 404 de uma Conversa inexistente',
+      async (_route, call) => {
+        const { channel, outsider } = await privateChannelWithOutsider();
+        const missing = await call(randomUUID(), outsider.cookie);
+
+        const response = await call(channel.id, outsider.cookie);
+
+        expect(response.status).toBe(404);
+        expect(response.body.code).toBe('conversation_not_found');
+        expect(response.body).toEqual(missing.body);
+      },
+    );
   });
 });

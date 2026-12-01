@@ -180,7 +180,7 @@ describe('ChannelsCommand', () => {
     );
   });
 
-  it('list não mostra o Canal privado, e set-topic não o acha', async () => {
+  async function createPrivateChannel(): Promise<string> {
     const name = uniqueChannelName('privado');
     const creator = await moduleRef.get(PeopleService).create({
       email: uniqueEmail(),
@@ -195,15 +195,25 @@ describe('ChannelsCommand', () => {
       }),
     );
     messages = [];
+    return name;
+  }
 
-    const listCode = await run(['list']);
-    const topicCode = await run(['set-topic', name, 'Novo']);
+  it('list não mostra o Canal privado', async () => {
+    const name = await createPrivateChannel();
 
-    expect(listCode).toBe(0);
-    expect(topicCode).toBe(1);
-    expect(messages.filter((line) => line.includes(name))).toEqual([
-      `Canal não encontrado: ${name}.`,
-    ]);
+    const code = await run(['list']);
+
+    expect(code).toBe(0);
+    expect(messages.filter((line) => line.includes(name))).toEqual([]);
+  });
+
+  it('set-topic não acha o Canal privado', async () => {
+    const name = await createPrivateChannel();
+
+    const code = await run(['set-topic', name, 'Novo']);
+
+    expect(code).toBe(1);
+    expect(messages).toEqual([`Canal não encontrado: ${name}.`]);
   });
 
   it('sai com 2 e mostra o uso para uma operação desconhecida', async () => {
