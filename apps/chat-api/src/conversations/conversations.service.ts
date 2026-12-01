@@ -26,9 +26,12 @@ export interface ConversationWithCount {
   memberCount: number;
 }
 
+/** Os tipos de Canal que a Pessoa cria pelo produto. */
+export type ChannelKind = 'public_channel' | 'private_channel';
+
 /** O que a Pessoa informa para criar um Canal pelo produto. */
 export interface CreateChannelInput {
-  kind: 'public_channel';
+  kind: ChannelKind;
   name: string;
   topic?: string;
   clientId: string;
@@ -159,7 +162,7 @@ export class ConversationsService {
     rawTopic = '',
   ): Promise<CreatedChannel> {
     await takePublicMembershipLock(this.txHost.tx);
-    return this.insertPublicChannel(rawName, rawTopic, {});
+    return this.insertChannel('public_channel', rawName, rawTopic, {});
   }
 
   /**
@@ -186,7 +189,8 @@ export class ConversationsService {
         created: false,
       };
     }
-    const channel = await this.insertPublicChannel(
+    const channel = await this.insertChannel(
+      input.kind,
       input.name,
       input.topic ?? '',
       {
@@ -197,8 +201,12 @@ export class ConversationsService {
     return { ...channel, created: true };
   }
 
-  /** O núcleo da criação do Canal público; quem chama já tomou a trava de participação. */
-  private async insertPublicChannel(
+  /**
+   * O núcleo da criação do Canal; quem chama já tomou a trava de participação. O Canal público
+   * inclui todas as Pessoas; o privado, só quem o criou, e por isso exige `createdBy`.
+   */
+  private async insertChannel(
+    kind: ChannelKind,
     rawName: string,
     rawTopic: string,
     origin: { createdBy?: string; clientId?: string },
@@ -212,13 +220,17 @@ export class ConversationsService {
       throw new InvalidChannelError(topic.reason);
     }
 
+    if (kind === 'private_channel' && origin.createdBy === undefined) {
+      throw new Error('O Canal privado exige quem o criou.');
+    }
+
     const conversations = this.txHost.tx.getRepository(Conversation);
     if (await conversations.existsBy({ name: name.value })) {
       throw new ChannelNameTakenError(name.value);
     }
     const conversation = await conversations.save(
       conversations.create({
-        kind: 'public_channel',
+        kind,
         name: name.value,
         topic: topic.value,
         createdBy: origin.createdBy ?? null,
@@ -226,7 +238,10 @@ export class ConversationsService {
       }),
     );
 
-    const personIds = await this.people.listIds();
+    const personIds =
+      kind === 'private_channel'
+        ? [origin.createdBy as string]
+        : await this.people.listIds();
     await this.insertMembers(
       personIds.map((personId) => ({
         conversationId: conversation.id,

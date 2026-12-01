@@ -1,4 +1,5 @@
 import { Test, type TestingModule } from '@nestjs/testing';
+import { randomUUID } from 'node:crypto';
 import { ClsService } from 'nestjs-cls';
 import { DataSource } from 'typeorm';
 import { uniqueChannelName } from '../../test/support/unique-channel-name.js';
@@ -177,6 +178,32 @@ describe('ChannelsCommand', () => {
     expect(lines.map((line) => line.slice(1).split(' ')[0])).toEqual(
       ordered.map((row) => row.name),
     );
+  });
+
+  it('list não mostra o Canal privado, e set-topic não o acha', async () => {
+    const name = uniqueChannelName('privado');
+    const creator = await moduleRef.get(PeopleService).create({
+      email: uniqueEmail(),
+      name: 'Beto Lima',
+      password: 'senha-de-teste-123',
+    });
+    await cls.run(() =>
+      moduleRef.get(ConversationsService).createChannel(creator.id, {
+        kind: 'private_channel',
+        name,
+        clientId: randomUUID(),
+      }),
+    );
+    messages = [];
+
+    const listCode = await run(['list']);
+    const topicCode = await run(['set-topic', name, 'Novo']);
+
+    expect(listCode).toBe(0);
+    expect(topicCode).toBe(1);
+    expect(messages.filter((line) => line.includes(name))).toEqual([
+      `Canal não encontrado: ${name}.`,
+    ]);
   });
 
   it('sai com 2 e mostra o uso para uma operação desconhecida', async () => {

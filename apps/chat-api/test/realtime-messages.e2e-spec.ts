@@ -7,6 +7,7 @@ import {
   type ListeningTestApp,
 } from './support/listen-test-app.js';
 import { realtimeRoutes } from './support/realtime-routes.js';
+import { uniqueChannelName } from './support/unique-channel-name.js';
 
 describe('Mensagens em tempo real', () => {
   let listening: ListeningTestApp;
@@ -118,6 +119,36 @@ describe('Mensagens em tempo real', () => {
     // O evento chegou a quem é Membro: o emitido para a sala do outro já teria chegado também.
     await vi.waitFor(() => expect(betoReceived).toHaveLength(1));
     await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(outsiderReceived).toEqual([]);
+  });
+
+  it('o Canal privado não abre nem entrega o evento a quem não é Membro', async () => {
+    const owner = await loginNewPerson('Ana Souza');
+    const outsider = await loginNewPerson('Caio Rocha');
+    const created = await request(listening.app.getHttpServer())
+      .post('/v1/conversations')
+      .set('Cookie', auth.cookieFor(owner.token))
+      .send({
+        kind: 'private_channel',
+        name: uniqueChannelName('privado'),
+        client_id: randomUUID(),
+      })
+      .expect(201);
+    const channelId = (created.body as { conversation: { id: string } })
+      .conversation.id;
+    const ownerSocket = await realtime.connectAs(owner.token);
+    const outsiderSocket = await realtime.connectAs(outsider.token);
+    const ownerReceived = realtime.collectMessages(ownerSocket);
+    const outsiderReceived = realtime.collectMessages(outsiderSocket);
+    await realtime.openConversationOrFail(ownerSocket, channelId);
+
+    const ack = await realtime.openConversation(outsiderSocket, channelId);
+    await sendMessage(owner.token, channelId, randomUUID());
+
+    // O evento chegou a quem é Membro: o emitido para a sala do outro já teria chegado também.
+    await vi.waitFor(() => expect(ownerReceived).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(ack).toEqual({ ok: false, code: 'conversation_not_found' });
     expect(outsiderReceived).toEqual([]);
   });
 
