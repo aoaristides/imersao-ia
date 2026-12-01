@@ -32,8 +32,8 @@ do elemento no navegador (`getComputedStyle`).
   ("Tema escuro"), e a web, de fato, não muda de cor do claro para o escuro. Isso não substitui a
   captura clara do Figma: quem revisa deve conferi-la quando o acesso existir.
 - **Largura.** A pílula da web tem 160 px; a do Figma, cerca de 152 px (medida na captura, 808 a
-  960 px). A diferença de 8 px está no ícone (14 px na web); o frame não foi inspecionável para
-  confirmar o tamanho dele.
+  960 px). Atribuí a diferença ao ícone (14 px na web), mas isso é uma hipótese não
+  verificada: o frame não foi inspecionável para confirmar o tamanho do ícone nem a largura exata.
 - **O conteúdo da lista difere.** O frame mostra Mensagens de exemplo de várias Pessoas; a web, as
   Mensagens de teste. O ícone de ajuda de Membros e os itens da barra lateral de outras
   funcionalidades ficam de fora, como nas validações da F02.

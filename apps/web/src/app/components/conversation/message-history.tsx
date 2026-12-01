@@ -75,14 +75,18 @@ export function MessageHistory({
     ...messages,
     ...pending.filter((message) => !savedClientIds.has(message.clientId)),
   ];
-  const last = entries.at(-1);
-  // Muda quando entra uma Mensagem ou quando a última muda de estado (a falha ganha uma linha).
-  const lastMessageId = last ? `${last.clientId}:${"status" in last ? last.status : "sent"}` : undefined;
-  // As pendentes são sempre da Pessoa da Sessão.
-  const isOwnLast = !!last && ("status" in last || last.author.id === authorId);
+  const savedLast = messages.at(-1);
+  const savedLastId = savedLast?.id;
+  const isSavedLastOwn = savedLast?.author.id === authorId;
+  // A última pendente (sempre da Pessoa da Sessão): a chave muda quando entra uma ou quando ela
+  // muda de estado (a falha ganha uma linha), e some quando não resta nenhuma.
+  const lastPending = pending.filter((message) => !savedClientIds.has(message.clientId)).at(-1);
+  const pendingKey = lastPending ? `${lastPending.clientId}:${lastPending.status}` : undefined;
   /** Se a lista está "no fim", atualizado a cada rolagem: a chegada de uma Mensagem o consulta. */
   const isAtEndRef = useRef(true);
   const hasOpenedRef = useRef(false);
+  const previousSavedLastIdRef = useRef<string>(undefined);
+  const pillRef = useRef<HTMLButtonElement>(null);
   const [hasUnseen, setHasUnseen] = useState(false);
 
   function offsetOf(scroll: HTMLElement, id: string): number | null {
@@ -117,24 +121,36 @@ export function MessageHistory({
     }
   }, [firstMessageId]);
 
-  // Uma Mensagem entrou no fim (ou a última mudou de estado). Rola até ela ao abrir, quando a
-  // Pessoa estava no fim (medido antes de a Mensagem entrar) ou quando a Mensagem é dela; fora do
-  // fim, a lista fica parada e a pílula avisa.
+  // Uma Mensagem gravada entrou no fim. Rola até ela ao abrir, quando a Pessoa estava no fim
+  // (medido antes de a Mensagem entrar) ou quando a Mensagem é dela; fora do fim, a lista fica
+  // parada e a pílula avisa, só se a Mensagem é mais nova que a anterior (a recarga que troca a
+  // lista por outra mais antiga não avisa). As pendentes ficam depois das gravadas: o gatilho é a
+  // última gravada, e não a última da lista, que uma pendente "falhou" esconderia.
   useLayoutEffect(() => {
     const scroll = scrollRef.current;
-    if (!scroll) {
+    if (!scroll || savedLastId === undefined) {
       return;
     }
-    if (!hasOpenedRef.current || isAtEndRef.current || isOwnLast) {
+    const previousId = previousSavedLastIdRef.current;
+    previousSavedLastIdRef.current = savedLastId;
+    if (!hasOpenedRef.current || isAtEndRef.current || isSavedLastOwn) {
       hasOpenedRef.current = true;
       scroll.scrollTop = scroll.scrollHeight;
       setHasUnseen(false);
-    } else {
+    } else if (previousId !== undefined && savedLastId > previousId) {
       setHasUnseen(true);
     }
-    // `isOwnLast` deriva da última Mensagem, que `lastMessageId` já identifica.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lastMessageId]);
+  }, [savedLastId, isSavedLastOwn]);
+
+  // A Mensagem pendente da Pessoa (nova ou que mudou de estado) sempre rola até o fim. Descartar a
+  // última pendente não rola nem avisa: a chave some.
+  useLayoutEffect(() => {
+    const scroll = scrollRef.current;
+    if (scroll && pendingKey !== undefined) {
+      scroll.scrollTop = scroll.scrollHeight;
+      setHasUnseen(false);
+    }
+  }, [pendingKey]);
 
   function handleScroll() {
     const scroll = scrollRef.current;
@@ -145,6 +161,10 @@ export function MessageHistory({
     isAtEndRef.current = isAtEnd;
     if (isAtEnd) {
       setHasUnseen(false);
+      // A pílula some com o foco nela: o foco vai para a lista, e não para o `body`.
+      if (pillRef.current && document.activeElement === pillRef.current) {
+        scroll.focus();
+      }
     }
   }
 
@@ -234,7 +254,7 @@ export function MessageHistory({
           </ol>
         </div>
       </div>
-      {hasUnseen ? <NewMessagesPill onClick={goToEnd} /> : null}
+      {hasUnseen ? <NewMessagesPill ref={pillRef} onClick={goToEnd} /> : null}
     </div>
   );
 }

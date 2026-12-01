@@ -115,3 +115,63 @@ test("a Mensagem da própria Pessoa sempre rola até o fim", async ({ reading, l
   await expect(region.getByText("Enviada por quem lia acima")).toBeInViewport();
   await expect(page.getByRole("button", { name: "Novas mensagens" })).toHaveCount(0);
 });
+
+/** Faz o envio da Pessoa falhar: a Mensagem fica "falhou" no fim da lista, depois das gravadas. */
+async function sendThatFails(page: Page, channelId: string, channelName: string, region: Locator) {
+  await page.route(`**/conversas/${channelId}`, (route) =>
+    route.request().method() === "POST" ? route.abort() : route.continue(),
+  );
+  await sendMessage(page, channelName, "Envio que falhou");
+  await expect(region.getByText("Não foi possível enviar.")).toBeVisible();
+}
+
+test("com um envio que falhou no fim, a Mensagem que chega mostra a pílula quando se lê mais acima", async ({
+  reading,
+  loggedInPage: page,
+  publicChannel: channel,
+}) => {
+  const { otherPage, region, channelName } = reading;
+  await sendThatFails(page, channel.id, channelName, region);
+  const scrollTop = await scrollToDistanceFromEnd(region, READING_ABOVE_PX);
+
+  await sendMessage(otherPage, channelName, "Chegou depois da falha, lendo acima");
+
+  await expect(region.getByText("Chegou depois da falha, lendo acima")).toBeAttached();
+  await expect(page.getByRole("button", { name: "Novas mensagens" })).toBeVisible();
+  expect(await region.evaluate((element) => element.scrollTop)).toBe(scrollTop);
+});
+
+test("com um envio que falhou no fim, a Mensagem que chega rola a lista quando se está no fim", async ({
+  reading,
+  loggedInPage: page,
+  publicChannel: channel,
+}) => {
+  const { otherPage, region, channelName } = reading;
+  await sendThatFails(page, channel.id, channelName, region);
+
+  await sendMessage(otherPage, channelName, "Chegou depois da falha, no fim");
+
+  await expect(region.getByText("Chegou depois da falha, no fim")).toBeAttached();
+  // A lista segue no fim: a Mensagem que falhou, a última, continua à vista.
+  await expect(region.getByText("Não foi possível enviar.")).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: "Novas mensagens" })).toHaveCount(0);
+});
+
+test("rolar até o fim com a roda enquanto a pílula tem o foco leva o foco à lista", async ({
+  reading,
+  loggedInPage: page,
+}) => {
+  const { otherPage, region, channelName } = reading;
+  await scrollToDistanceFromEnd(region, READING_ABOVE_PX);
+  await sendMessage(otherPage, channelName, "Chegou para o foco");
+  const pill = page.getByRole("button", { name: "Novas mensagens" });
+  await expect(pill).toBeVisible();
+  await pill.focus();
+
+  await region.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+
+  await expect(pill).toHaveCount(0);
+  await expect(region).toBeFocused();
+});
