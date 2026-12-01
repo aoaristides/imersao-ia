@@ -4,8 +4,11 @@ Cobre a nota do Lighthouse, que os testes automáticos não leem (spec da F04, "
 A checagem do axe, sem violações, já roda no Playwright para o diálogo "Criar canal", o passo
 "Adicionar pessoas" e a lista de Membros.
 
-**Situação:** a nota foi medida pelo agente que implementou a tarefa, com nota 100 nos três estados
-(abaixo). Repetir à mão no Chrome é opcional.
+**Situação:** a nota foi medida pelo agente que implementou a tarefa, pelo método snapshot do
+Lighthouse (abaixo), com nota 100 nos três estados. **Desvio:** a spec e o plano pedem que o
+roteiro seja rodado "por uma pessoa", no Chrome da máquina; a medição do agente não o substitui por
+si só. O desvio fica pendente da aprovação do usuário, e os passos de "Para repetir à mão" seguem
+valendo para uma pessoa repeti-los.
 
 ## Medição do Lighthouse (feita pelo agente)
 
@@ -32,7 +35,7 @@ Como foi feito: um teste temporário do Playwright (apagado depois) abriu o Chro
 Lighthouse, ligou-se ao navegador pela porta e rodou o `snapshot` na página aberta. O modo de
 navegação recarregaria a página e fecharia o diálogo, e por isso foi usado o snapshot.
 
-## Para repetir à mão
+## Para repetir à mão (por uma pessoa)
 
 1. Criar duas contas pelo comando de contas (`apps/chat-api/AGENTS.md`, "Comandos") e entrar com a
    primeira no Chrome.
@@ -50,3 +53,5 @@ navegação recarregaria a página e fecharia o diálogo, e por isso foi usado o
 | Diálogo "Criar canal" | 100 | Agente, 2026-12-01 |
 | Passo "Adicionar pessoas" | 100 | Agente, 2026-12-01 |
 | Lista de Membros | 100 | Agente, 2026-12-01 |
+
+Rodada por uma pessoa, no Chrome: a preencher (pendente da aprovação do desvio).

@@ -8,7 +8,7 @@ import { PersonRow } from "@/app/components/user/person-row";
 import type { ConversationKind, PersonOption } from "@/app/services/chat-api";
 import { sessionExpiredPathFor } from "@/app/utils/return-path";
 
-const LOAD_FAILURE_MESSAGE = "Não foi possível carregar os membros. Tente de novo.";
+const LOAD_FAILURE_MESSAGE = "Não foi possível carregar os membros.";
 
 type MembersDialogProps = {
   conversation: { id: string; kind: ConversationKind; name: string | null };
@@ -29,6 +29,8 @@ export function MembersDialog({ conversation, personId, onAddPeople }: MembersDi
   const [hasFailed, setHasFailed] = useState(false);
   // Contador de leituras: só a resposta da última vale.
   const readCountRef = useRef(0);
+  // A leitura do efeito, para o botão "Tentar de novo".
+  const loadRef = useRef<() => void>(() => {});
   const conversationId = conversation.id;
 
   useEffect(() => {
@@ -60,6 +62,7 @@ export function MembersDialog({ conversation, personId, onAddPeople }: MembersDi
       }
     }
 
+    loadRef.current = () => void load();
     void load();
     const unsubscribe = realtime.subscribe({
       onConversationAdded: (added) => {
@@ -103,9 +106,14 @@ export function MembersDialog({ conversation, personId, onAddPeople }: MembersDi
           </p>
         )}
         {hasFailed && (
-          <p role="alert" className="text-small text-danger-fg">
-            {LOAD_FAILURE_MESSAGE}
-          </p>
+          <div className="flex items-center gap-3">
+            <p role="alert" className="text-small text-danger-fg">
+              {LOAD_FAILURE_MESSAGE}
+            </p>
+            <Button type="button" variant="secondary" size="sm" onClick={() => loadRef.current()}>
+              Tentar de novo
+            </Button>
+          </div>
         )}
         {conversation.kind === "private_channel" && (
           <div className="flex justify-end">

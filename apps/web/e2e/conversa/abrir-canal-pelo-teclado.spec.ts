@@ -4,17 +4,19 @@ test("abre um Canal pelo teclado: foca o link da barra lateral e aperta Enter", 
   loggedInPage: page,
   createChannel,
 }) => {
-  await createChannel({ nameSuffix: "a" });
+  const first = await createChannel({ nameSuffix: "a" });
   const second = await createChannel({ nameSuffix: "b" });
   await page.goto("/");
+  // A Home redireciona para o primeiro Canal depois do `loading.tsx`: só se aperta Tab depois disso.
+  await expect(page).toHaveURL(`/conversas/${first.id}`);
   const link = page.getByRole("complementary", { name: "Workspace" }).getByRole("link", {
     name: second.name,
   });
 
-  for (let presses = 0; presses < 20 && !(await link.evaluate((el) => el === document.activeElement)); presses++) {
+  await expect(async () => {
     await page.keyboard.press("Tab");
-  }
-  await expect(link).toBeFocused();
+    await expect(link).toBeFocused({ timeout: 100 });
+  }).toPass({ timeout: 10_000 });
   await page.keyboard.press("Enter");
 
   await expect(page).toHaveURL(`/conversas/${second.id}`);

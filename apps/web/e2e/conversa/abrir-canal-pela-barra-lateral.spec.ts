@@ -7,6 +7,8 @@ test("a barra lateral lista os Canais em ordem alfabética e abre um pelo clique
   const second = await createChannel({ nameSuffix: "b" });
   const first = await createChannel({ nameSuffix: "a" });
   await page.goto("/");
+  // A Home redireciona para o primeiro Canal depois do `loading.tsx`.
+  await expect(page).toHaveURL(`/conversas/${first.id}`);
   const sidebar = page.getByRole("complementary", { name: "Workspace" });
 
   await expect(sidebar.getByRole("button", { name: "Canais" })).toBeVisible();

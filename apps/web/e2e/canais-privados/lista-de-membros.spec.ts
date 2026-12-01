@@ -26,7 +26,29 @@ test("o cabeçalho mostra a quantidade e abre a lista", async ({
   await expect(dialog.getByRole("list", { name: "Membros" }).getByRole("listitem")).toHaveCount(3);
 });
 
-test("a lista mostra os Membros com (você) e adiciona pelo passo", async ({
+test("a lista mostra (você) em ordem", async ({
+  loggedInPage: page,
+  person,
+  createOtherPerson,
+  gotoConnected,
+}) => {
+  const tag = uniqueTag();
+  const first = await createOtherPerson(`Ágata ${tag}`);
+  const channel = await privateChannelOf([person.id, first.id]);
+  await gotoConnected(page, `/conversas/${channel.id}`);
+
+  await page.getByRole("button", { name: "Membros: 2" }).click();
+
+  const members = page
+    .getByRole("dialog", { name: `Membros de #${channel.name}` })
+    .getByRole("list", { name: "Membros" })
+    .getByRole("listitem");
+  await expect(members).toHaveCount(2);
+  await expect(members.nth(0)).toContainText(`Ágata ${tag}`);
+  await expect(members.nth(1)).toContainText("Ana Souza (você)");
+});
+
+test("adicionar pelo passo volta à lista com a Pessoa nova", async ({
   loggedInPage: page,
   person,
   createOtherPerson,
@@ -41,8 +63,6 @@ test("a lista mostra os Membros com (você) e adiciona pelo passo", async ({
   const dialog = page.getByRole("dialog", { name: `Membros de #${channel.name}` });
   const members = dialog.getByRole("list", { name: "Membros" }).getByRole("listitem");
   await expect(members).toHaveCount(2);
-  await expect(members.nth(0)).toContainText(`Ágata ${tag}`);
-  await expect(members.nth(1)).toContainText("Ana Souza (você)");
   await dialog.getByRole("button", { name: "Adicionar pessoas" }).click();
   const step = page.getByRole("dialog", { name: `Adicionar pessoas ao #${channel.name}` });
   await searchBox(step).fill(`elida ${tag}`);
@@ -106,6 +126,51 @@ test("Voltar no passo de adicionar mostra a lista de novo, sem adicionar ningué
   const dialog = page.getByRole("dialog", { name: `Membros de #${channel.name}` });
   await expect(dialog.getByRole("list", { name: "Membros" }).getByRole("listitem")).toHaveCount(2);
   expect(new Set(await memberIdsOfChannelNamed(channel.name))).toEqual(new Set([person.id, first.id]));
+});
+
+test("o X no passo de adicionar mostra a lista de novo", async ({
+  loggedInPage: page,
+  person,
+  createOtherPerson,
+  gotoConnected,
+}) => {
+  const first = await createOtherPerson(`Ágata ${uniqueTag()}`);
+  const channel = await privateChannelOf([person.id, first.id]);
+  await gotoConnected(page, `/conversas/${channel.id}`);
+  await page.getByRole("button", { name: "Membros: 2" }).click();
+  await page
+    .getByRole("dialog", { name: `Membros de #${channel.name}` })
+    .getByRole("button", { name: "Adicionar pessoas" })
+    .click();
+  const step = page.getByRole("dialog", { name: `Adicionar pessoas ao #${channel.name}` });
+  await expect(step).toBeVisible();
+
+  await step.getByRole("button", { name: "Fechar" }).click();
+
+  await expect(page.getByRole("dialog", { name: `Membros de #${channel.name}` })).toBeVisible();
+  await expect(step).toBeHidden();
+});
+
+test("Tentar de novo relê a lista depois de uma falha", async ({
+  loggedInPage: page,
+  person,
+  createOtherPerson,
+  gotoConnected,
+}) => {
+  const first = await createOtherPerson(`Ágata ${uniqueTag()}`);
+  const channel = await privateChannelOf([person.id, first.id]);
+  await gotoConnected(page, `/conversas/${channel.id}`);
+  const membersPath = `**/api/conversations/${channel.id}/members`;
+  await page.route(membersPath, (route) => route.abort());
+  await page.getByRole("button", { name: "Membros: 2" }).click();
+  const dialog = page.getByRole("dialog", { name: `Membros de #${channel.name}` });
+  await expect(dialog.getByRole("alert")).toHaveText("Não foi possível carregar os membros.");
+  await page.unroute(membersPath);
+
+  await dialog.getByRole("button", { name: "Tentar de novo" }).click();
+
+  await expect(dialog.getByRole("list", { name: "Membros" }).getByRole("listitem")).toHaveCount(2);
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
 });
 
 test("Esc no passo de adicionar mostra a lista de novo", async ({

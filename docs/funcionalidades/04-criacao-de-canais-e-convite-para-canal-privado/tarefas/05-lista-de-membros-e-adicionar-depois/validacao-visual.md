@@ -7,10 +7,13 @@ variante de Canal privado e "Diálogos / Adicionar pessoas / Pela lista de Membr
 `figma-*` são dos frames; as demais, desta implementação.
 
 **Limite desta validação.** O servidor MCP do Figma recusa o arquivo `slack` nesta sessão, então o
-CA1 não foi feito (a variante de Canal privado e o frame do passo pela lista de Membros não foram
-criados no Figma, e as capturas `figma-*` são as que já estavam na pasta). A comparação é feita com
-elas e com os tokens do `docs/design-system.md`, e não com um `get_screenshot` novo. Não há frame
-no tema claro: a página Telas está no modo Dark e a tela usa só tokens semânticos.
+CA1 não foi verificado e continua desmarcado. As capturas `figma-membros-privado-escuro.png` e
+`figma-adicionar-pela-lista-escuro.png` (que já estavam na pasta, do commit inicial) mostram a
+variante de Canal privado e o passo pela lista, e os nós `122:34362` e `122:34746` citados
+historicamente apontam para esses frames: o indício é que eles existem, mas isso não foi verificado
+no Figma agora. A comparação é feita com essas capturas e com os tokens do `docs/design-system.md`,
+e não com um `get_screenshot` novo. Não há frame no tema claro: a página Telas está no modo Dark e
+a tela usa só tokens semânticos.
 
 Os dados vêm de um teste descartável (apagado depois): quatro Pessoas de teste com uma marca única
 no nome (nenhuma conta real) num Canal privado e num público, sem Mensagens, e uma quinta Pessoa de
