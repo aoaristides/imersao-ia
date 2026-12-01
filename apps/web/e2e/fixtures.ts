@@ -11,6 +11,9 @@ import {
 } from "./support/database";
 import { TEST_PASSWORD, TEST_PASSWORD_HASH, TEST_PERSON_NAME } from "./support/test-person";
 
+/** O nome da segunda Pessoa de teste, diferente do da primeira para os testes distinguirem as duas. */
+const SECOND_PERSON_NAME = "Bruno Lima";
+
 export type TestPerson = { id: string; email: string; password: string; name: string };
 
 type Fixtures = {
@@ -39,7 +42,7 @@ type Fixtures = {
 };
 
 /** Grava uma Pessoa de teste direto no banco `chat`, com e-mail único e a senha de teste. */
-async function insertTestPerson(): Promise<TestPerson> {
+async function insertTestPerson(name: string = TEST_PERSON_NAME): Promise<TestPerson> {
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) {
     throw new Error("DATABASE_URL não está definida no ambiente dos testes.");
@@ -48,7 +51,7 @@ async function insertTestPerson(): Promise<TestPerson> {
     id: randomUUID(),
     email: `e2e-${randomUUID()}@teste.local`,
     password: TEST_PASSWORD,
-    name: TEST_PERSON_NAME,
+    name,
   };
 
   const client = new pg.Client({ connectionString: databaseUrl });
@@ -102,7 +105,7 @@ export const test = base.extend<Fixtures>({
   },
 
   secondPerson: async ({ publicChannel }, provide) => {
-    const secondPerson = await insertTestPerson();
+    const secondPerson = await insertTestPerson(SECOND_PERSON_NAME);
     await addMember(publicChannel.id, secondPerson.id);
     await provide(secondPerson);
   },
