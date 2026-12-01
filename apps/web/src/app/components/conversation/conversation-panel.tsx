@@ -1,10 +1,11 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { MessageComposer } from "@/app/components/conversation/message-composer";
 import { MessageHistory } from "@/app/components/conversation/message-history";
 import { useMessageHistory } from "@/app/hooks/use-message-history";
 import { usePendingMessages } from "@/app/hooks/use-pending-messages";
-import type { MessageAuthor, MessagePage } from "@/app/services/chat-api";
+import type { Message, MessageAuthor, MessagePage } from "@/app/services/chat-api";
 
 type ConversationPanelProps = {
   conversationId: string;
@@ -27,12 +28,21 @@ export function ConversationPanel({
   timeZone,
   renderedAt,
 }: ConversationPanelProps) {
-  const { messages, hasOlder, isLoadingOlder, olderError, loadOlder, appendMessage } =
-    useMessageHistory(conversationId, firstPage);
-  const { pending, send, retry, discard } = usePendingMessages({
+  // O histórico recebe a Mensagem do evento antes de avisar as pendentes, que tiram a de mesmo
+  // `client_id`; `dropDelivered` vem do hook das pendentes, criado depois, por isso a ref.
+  const dropDeliveredRef = useRef<(message: Message) => void>(() => {});
+  const { messages, hasOlder, isLoadingOlder, olderError, loadOlder, appendMessage } = useMessageHistory(
+    conversationId,
+    firstPage,
+    { onReceived: (message) => dropDeliveredRef.current(message) },
+  );
+  const { pending, send, retry, discard, dropDelivered } = usePendingMessages({
     conversationId,
     author,
     onSent: appendMessage,
+  });
+  useEffect(() => {
+    dropDeliveredRef.current = dropDelivered;
   });
 
   return (

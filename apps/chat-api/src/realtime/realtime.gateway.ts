@@ -32,11 +32,16 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     });
   }
 
-  /** O socket entra na sala da Pessoa (todas as abas) e na da Sessão (esta aba). */
+  /**
+   * O socket entra na sala da Pessoa (todas as abas) e na da Sessão (esta aba), e só então recebe
+   * o `sync`: a sala já está ativa quando o cliente é mandado recarregar. Sem Redis, o cursor é
+   * nulo e o `reset` é sempre verdadeiro (a tarefa 07 passa o cursor e restringe o `reset`).
+   */
   async handleConnection(client: RealtimeSocket): Promise<void> {
     await client.join([
       personRoom(client.data.person.id),
       sessionRoom(client.data.sessionId),
     ]);
+    client.emit('sync', { cursor: null, reset: true });
   }
 }

@@ -39,7 +39,7 @@ export class MessagesController {
     @Param('conversationId') conversationId: string,
     @Body() dto: SendMessageDto,
   ): Promise<{ message: MessageResponse }> {
-    const message = await this.messages.send(conversationId, person, {
+    const message = await this.messages.sendMessage(conversationId, person, {
       clientId: dto.client_id,
       body: dto.body,
     });

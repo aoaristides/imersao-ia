@@ -116,10 +116,15 @@ describe('Tempo real', () => {
     const beto = await loginNewPerson();
     const anaSocket = await realtime.connectAs(ana.token);
     const betoSocket = await realtime.connectAs(beto.token);
-    const anaReceived: string[] = [];
-    const betoReceived: string[] = [];
-    anaSocket.on('sync', (event) => anaReceived.push(event.cursor));
-    betoSocket.on('sync', (event) => betoReceived.push(event.cursor));
+    const anaReceived: (string | null)[] = [];
+    const betoReceived: (string | null)[] = [];
+    // O `sync` da conexão (com `reset`) já chegou; só os emitidos pelo teste entram na conta.
+    anaSocket.on('sync', (event) => {
+      if (!event.reset) anaReceived.push(event.cursor);
+    });
+    betoSocket.on('sync', (event) => {
+      if (!event.reset) betoReceived.push(event.cursor);
+    });
 
     realtime.emitSyncToPerson(ana.person.id, 'para-ana');
     await vi.waitFor(() => expect(anaReceived).toEqual(['para-ana']));

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { sendMessageAction } from "@/app/actions/send-message";
 import type { Message, MessageAuthor } from "@/app/services/chat-api";
+import { withoutDelivered } from "@/app/utils/pending-messages";
 import { sessionExpiredPathFor } from "@/app/utils/return-path";
 
 /** Mensagem ainda não gravada: "enviando" ou "falhou". Fica fora do cache do SWR. */
@@ -101,5 +102,10 @@ export function usePendingMessages({ conversationId, author, onSent }: UsePendin
     remove(clientId);
   }
 
-  return { pending, send, retry, discard };
+  /** A Mensagem gravada chegou pelo evento: sai a pendente dela (mesmo `client_id`), se houver. */
+  function dropDelivered(message: Message) {
+    setPending((current) => withoutDelivered(current, message));
+  }
+
+  return { pending, send, retry, discard, dropDelivered };
 }

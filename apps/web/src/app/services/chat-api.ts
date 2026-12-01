@@ -1,7 +1,7 @@
 import type { MessagePayload } from "chat-events";
 import { cache } from "react";
 import { env } from "@/app/config/env";
-import { initials } from "@/app/utils/initials";
+import { messageFromPayload } from "@/app/utils/message-event";
 
 /** Tempo limite de cada chamada à API do chat. */
 const REQUEST_TIMEOUT_MS = 5000;
@@ -127,18 +127,7 @@ export type SendMessageResult =
 type ApiMessage = MessagePayload;
 
 function toMessage(message: ApiMessage): Message {
-  return {
-    id: message.id,
-    conversationId: message.conversation_id,
-    clientId: message.client_id,
-    author: {
-      id: message.author.id,
-      name: message.author.name,
-      initials: initials(message.author.name),
-    },
-    body: message.body,
-    createdAt: message.created_at,
-  };
+  return messageFromPayload(message);
 }
 
 function authHeaders(sessionToken: string): Record<string, string> {

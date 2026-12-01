@@ -1,5 +1,10 @@
 import { ConfigService } from '@nestjs/config';
-import type { ClientToServerEvents, ServerToClientEvents } from 'chat-events';
+import type {
+  ClientToServerEvents,
+  MessageCreatedEvent,
+  ServerToClientEvents,
+  SyncEvent,
+} from 'chat-events';
 import { io, type Socket } from 'socket.io-client';
 import type { Env } from '../../src/config/env.schema.js';
 import { RealtimeGateway } from '../../src/realtime/realtime.gateway.js';
@@ -22,6 +27,8 @@ export interface ConnectOptions {
 export interface ConnectResult {
   socket: TestClientSocket;
   connected: boolean;
+  /** Os `sync` recebidos, guardados desde antes da conexão (o servidor o emite ao conectar). */
+  syncs: SyncEvent[];
   /** O `connect_error` quando a conexão foi recusada. */
   error?: Error;
 }
@@ -56,13 +63,24 @@ export function realtimeRoutes(listening: ListeningTestApp) {
         reconnection: false,
       });
       sockets.push(socket);
+      const syncs: SyncEvent[] = [];
+      socket.on('sync', (event) => syncs.push(event));
 
       return new Promise((resolve) => {
-        socket.once('connect', () => resolve({ socket, connected: true }));
+        socket.once('connect', () =>
+          resolve({ socket, connected: true, syncs }),
+        );
         socket.once('connect_error', (error) =>
-          resolve({ socket, connected: false, error }),
+          resolve({ socket, connected: false, syncs, error }),
         );
       });
+    },
+
+    /** Guarda os `message.created` que o socket receber daqui em diante. */
+    collectMessages(socket: TestClientSocket): MessageCreatedEvent[] {
+      const received: MessageCreatedEvent[] = [];
+      socket.on('message.created', (event) => received.push(event));
+      return received;
     },
 
     /** Conecta e falha sozinho se for recusado. */
