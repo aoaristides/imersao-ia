@@ -1,9 +1,11 @@
 import { ConfigService } from '@nestjs/config';
 import type {
   ClientToServerEvents,
+  ConversationOpenAck,
   MessageCreatedEvent,
   ServerToClientEvents,
   SyncEvent,
+  TypingToClients,
 } from 'chat-events';
 import { io, type Socket } from 'socket.io-client';
 import type { Env } from '../../src/config/env.schema.js';
@@ -16,6 +18,11 @@ export type TestClientSocket = Socket<
   ServerToClientEvents,
   ClientToServerEvents
 >;
+
+/** Um "digitando" recebido: o evento e a carga. */
+export type TypingReceived = TypingToClients & {
+  type: 'typing.start' | 'typing.stop';
+};
 
 export interface ConnectOptions {
   /** Token da Sessão, mandado no cookie. Sem ele, o cookie não vai. */
@@ -80,6 +87,39 @@ export function realtimeRoutes(listening: ListeningTestApp) {
     collectMessages(socket: TestClientSocket): MessageCreatedEvent[] {
       const received: MessageCreatedEvent[] = [];
       socket.on('message.created', (event) => received.push(event));
+      return received;
+    },
+
+    /** Abre a Conversa no socket e devolve a confirmação da API. */
+    openConversation(
+      socket: TestClientSocket,
+      conversationId: string,
+    ): Promise<ConversationOpenAck> {
+      return socket.emitWithAck('conversation.open', {
+        conversation_id: conversationId,
+      });
+    },
+
+    /** Abre a Conversa e falha sozinho se a API recusar. */
+    async openConversationOrFail(
+      socket: TestClientSocket,
+      conversationId: string,
+    ): Promise<void> {
+      const ack = await this.openConversation(socket, conversationId);
+      if (!ack.ok) {
+        throw new Error(`Conversa recusada: ${ack.code}`);
+      }
+    },
+
+    /** Guarda, em ordem, os `typing.start` e `typing.stop` que o socket receber daqui em diante. */
+    collectTyping(socket: TestClientSocket): TypingReceived[] {
+      const received: TypingReceived[] = [];
+      socket.on('typing.start', (event) =>
+        received.push({ type: 'typing.start', ...event }),
+      );
+      socket.on('typing.stop', (event) =>
+        received.push({ type: 'typing.stop', ...event }),
+      );
       return received;
     },
 

@@ -29,6 +29,7 @@ docker compose -f compose.yaml exec chat-api <comando>
 | `pnpm test:int` | Suíte de integração (`*.int-spec.ts`) |
 | `pnpm test:e2e` | Suíte de ponta a ponta (`test/*.e2e-spec.ts`) |
 | `pnpm measure:latency` | Medição à mão do p95 do `message.created` (50 sockets, 200 Mensagens), fora da verificação completa; o resultado vai para o `medicao-p95.md` da tarefa |
+| `pnpm measure:typing` | Medição à mão do p95 do `typing.start` (50 sockets na sala da Conversa, 200 avisos), fora da verificação completa; o resultado vai para o `medicao-p95.md` da tarefa |
 | `pnpm test:watch` | Roda os testes de unidade em modo watch |
 | `pnpm test:cov` | Roda os testes de unidade e gera relatório de cobertura |
 | `pnpm lint` | ESLint com as regras do `typescript-eslint` que usam tipos e o Prettier como regra |

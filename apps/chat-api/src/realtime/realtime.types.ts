@@ -6,6 +6,8 @@ import type { SessionPerson } from '../sessions/sessions.service.js';
 export interface SocketData {
   sessionId: string;
   person: SessionPerson;
+  /** A Conversa que esta aba abriu (`conversation.open`), a única em cuja sala ela está. */
+  conversationId?: string;
 }
 
 export type RealtimeServer = Server<
@@ -25,6 +27,11 @@ export type RealtimeSocket = Socket<
 /** Sala com todas as abas da Pessoa. */
 export function personRoom(personId: string): string {
   return `person:${personId}`;
+}
+
+/** Sala das abas que abriram a Conversa: só ela recebe o "digitando". */
+export function conversationRoom(conversationId: string): string {
+  return `conversation:${conversationId}`;
 }
 
 /** Sala com a aba de uma Sessão. */

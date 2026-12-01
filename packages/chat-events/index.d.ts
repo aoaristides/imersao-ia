@@ -18,7 +18,7 @@ export interface TypingPerson {
 }
 
 /** Resposta de `conversation.open`: `ok` ou a Conversa que a Pessoa não pode abrir. */
-export type ConversationOpenAck = { status: "ok" } | { status: "conversation_not_found" };
+export type ConversationOpenAck = { ok: true } | { ok: false; code: "conversation_not_found" };
 
 /** `message.created`: `event_id` é o cursor, ausente se o Redis falhou. */
 export interface MessageCreatedEvent {
