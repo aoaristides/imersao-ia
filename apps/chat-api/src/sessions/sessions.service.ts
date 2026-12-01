@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomBytes, randomUUIDv7 } from 'node:crypto';
-import { LessThanOrEqual, Repository } from 'typeorm';
+import { LessThanOrEqual, MoreThan, Repository } from 'typeorm';
 import { normalizeEmail } from '../common/normalize-email.js';
 import type { Env } from '../config/env.schema.js';
 import { LoginAttemptsService } from '../login-attempts/login-attempts.service.js';
@@ -145,6 +145,17 @@ export class SessionsService {
     }
     await this.renewIfDue(session.id, now);
     return { sessionId: session.id, person: this.toSessionPerson(person) };
+  }
+
+  /**
+   * Diz se a Sessão ainda existe e não venceu, sem renová-la nem tocar na Pessoa. É a conferência
+   * leve de quem já autenticou a Sessão e só precisa saber se ela acabou desde então.
+   */
+  isActive(sessionId: string): Promise<boolean> {
+    return this.sessions.existsBy({
+      id: sessionId,
+      expiresAt: MoreThan(new Date()),
+    });
   }
 
   /**

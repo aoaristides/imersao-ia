@@ -5,6 +5,7 @@ test("se a carga das anteriores falha, as Mensagens ficam e o link tenta de novo
   person,
   publicChannel: channel,
   seedMessages,
+  gotoConnected,
 }) => {
   const start = Date.now() - 24 * 3_600_000;
   await seedMessages(
@@ -15,7 +16,7 @@ test("se a carga das anteriores falha, as Mensagens ficam e o link tenta de novo
       at: new Date(start + index * 1000),
     })),
   );
-  await page.goto(`/conversas/${channel.id}`);
+  await gotoConnected(page, `/conversas/${channel.id}`);
   const region = page.getByRole("region", { name: `Mensagens de #${channel.name}` });
   await expect(region.getByText("mensagem 60", { exact: true })).toBeInViewport();
   await page.route("**/api/conversations/*/messages?before=*", (route) => route.abort());

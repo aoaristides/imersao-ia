@@ -52,7 +52,8 @@ export function bindConnection(socket: ConnectionSocket, environment: Connection
   let sessionEnded = false;
 
   function reconnectNow() {
-    if (!socket.connected) {
+    // Com a Sessão acabada, a aba já está a caminho de "Entrar": reconectar só geraria recusas.
+    if (!sessionEnded && !socket.connected) {
       onState("connecting");
       socket.connect();
     }
@@ -85,7 +86,7 @@ export function bindConnection(socket: ConnectionSocket, environment: Connection
 
   function onConnectError(error: Error) {
     if (error.message === UNAUTHENTICATED) {
-      onUnauthenticated();
+      endSession();
       return;
     }
     onState("disconnected");

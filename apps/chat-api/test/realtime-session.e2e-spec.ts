@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { SESSION_RECHECK_INTERVAL_MS } from '../src/realtime/realtime-values.js';
 import { agingRoutes } from './support/aging-routes.js';
 import { authRoutes } from './support/auth-routes.js';
 import {
@@ -62,6 +63,25 @@ describe('Tempo real: Sessão que acabou', () => {
 
     expect(second.connected).toBe(true);
     expect(secondEvents).toEqual([]);
+  });
+
+  it('desconecta o socket cuja Sessão acabou entre a autenticação e a entrada nas salas', async () => {
+    const { token } = await loginNewPerson();
+    const hold = realtime.holdHandshakeAfterAuth();
+    const connecting = realtime.connect({ token });
+    await hold.authenticated;
+    await request(listening.app.getHttpServer())
+      .delete('/v1/sessions/current')
+      .set('Cookie', auth.cookieFor(token))
+      .expect(204);
+
+    hold.release();
+    const { lifecycle, syncs } = await connecting;
+    await vi.waitFor(() =>
+      expect(lifecycle).toEqual(['session.ended', 'disconnect']),
+    );
+
+    expect(syncs).toEqual([]);
   });
 
   it('a reconferência desconecta a Sessão revogada', async () => {
@@ -137,5 +157,45 @@ describe('Tempo real: Sessão que acabou', () => {
     expect(renewed?.expiresAt.getTime()).toBeGreaterThan(nearExpiry.getTime());
     expect(socket.connected).toBe(true);
     expect(events).toEqual([]);
+  });
+});
+
+describe('Tempo real: reconferência pelo intervalo', () => {
+  let listening: ListeningTestApp;
+  let auth: ReturnType<typeof authRoutes>;
+  let aging: ReturnType<typeof agingRoutes>;
+  let realtime: ReturnType<typeof realtimeRoutes>;
+
+  beforeAll(async () => {
+    // O relógio falso só pega o `setInterval`, e só até o app subir: o gateway agenda a
+    // reconferência no `afterInit`, e o teste a dispara avançando o intervalo, sem esperá-lo.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    listening = await listenTestApp();
+    auth = authRoutes(listening.app);
+    aging = agingRoutes(listening.app);
+    realtime = realtimeRoutes(listening);
+  });
+
+  afterEach(() => {
+    realtime.closeAll();
+  });
+
+  afterAll(async () => {
+    await listening.app.close();
+    vi.useRealTimers();
+  });
+
+  it('desconecta a Sessão revogada quando passa o intervalo de reconferência', async () => {
+    const person = await auth.createPerson();
+    const { token } = await auth.login(person.email, person.password);
+    const socket = await realtime.connectAs(token);
+    const events = realtime.collectLifecycle(socket);
+    await aging.revokeSession(token);
+
+    vi.advanceTimersByTime(SESSION_RECHECK_INTERVAL_MS);
+
+    await vi.waitFor(() =>
+      expect(events).toEqual(['session.ended', 'disconnect']),
+    );
   });
 });

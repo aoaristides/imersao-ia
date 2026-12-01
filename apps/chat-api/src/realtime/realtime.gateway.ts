@@ -128,6 +128,13 @@ export class RealtimeGateway
       personRoom(client.data.person.id),
       sessionRoom(client.data.sessionId),
     ]);
+    // Um sair entre a autenticação do handshake e o `join` acima não alcançou este socket. Só
+    // agora a sala garante que o aviso chega, então a Sessão é conferida de novo.
+    if (!(await this.sessions.isActive(client.data.sessionId))) {
+      client.emit('session.ended');
+      client.disconnect(true);
+      return;
+    }
     client.emit('sync', { cursor: null, reset: true });
   }
 

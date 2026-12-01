@@ -34,9 +34,10 @@ type Fixtures = {
   /** Abre um contexto novo do navegador (cookies próprios), entra com a Pessoa e devolve a página. */
   signInInNewContext: (person: TestPerson) => Promise<Page>;
   /**
-   * Abre o endereço e espera o WebSocket conectar. Os testes que revogam a Sessão depois de um
-   * `goto` o usam: sem a espera, o handshake novo poderia levar a aba a "Entrar" antes do passo
-   * que o teste quer provar.
+   * Abre o endereço e espera o WebSocket conectar e, numa Conversa, as requisições pendentes
+   * (como a releitura da página mais recente que o `sync` dispara) terminarem. Os testes que
+   * revogam a Sessão depois de um `goto` o usam: sem a espera, o handshake ou essa leitura
+   * poderiam levar a aba a "Entrar" antes do passo que o teste quer provar.
    */
   gotoConnected: (page: Page, path: string) => Promise<void>;
 };
@@ -68,9 +69,25 @@ async function insertTestPerson(name: string = TEST_PERSON_NAME): Promise<TestPe
 }
 
 /**
+ * Espera a aba conectar e, numa Conversa, as leituras pendentes terminarem. O `sync` com `reset`
+ * de toda conexão faz a Conversa reler a página mais recente do histórico (`GET
+ * /api/conversations/<id>/messages`), e só se a leitura acontece, pois o `sync` pode chegar antes
+ * de a Conversa assinar. Um teste que revoga a Sessão antes dessa leitura a faz responder 401 e
+ * leva a aba a "Entrar" por conta própria, atropelando o passo seguinte. O WebSocket não conta
+ * para o `networkidle`, então a espera cobre só as requisições HTTP.
+ */
+async function waitForConnectedAndIdle(page: Page): Promise<void> {
+  await expect(page.locator("[data-realtime]")).toHaveAttribute("data-realtime", "connected");
+  if (new URL(page.url()).pathname.startsWith("/conversas/")) {
+    await page.waitForLoadState("networkidle");
+  }
+}
+
+/**
  * Entra pelo formulário da tela Entrar e espera a primeira tela logada, já com o WebSocket
- * conectado: um handshake que chega depois de o teste revogar a Sessão leva a aba a "Entrar" por
- * conta própria e atropelaria a navegação do teste.
+ * conectado e as leituras da Conversa terminadas: um handshake ou uma leitura que chega depois de
+ * o teste revogar a Sessão leva a aba a "Entrar" por conta própria e atropelaria a navegação do
+ * teste.
  */
 async function signIn(page: Page, person: TestPerson): Promise<void> {
   await page.goto("/entrar");
@@ -79,7 +96,7 @@ async function signIn(page: Page, person: TestPerson): Promise<void> {
   await page.getByRole("button", { name: "Entrar" }).click();
   // Sem Canais, a Home fica em `/`; com Canais, ela abre o primeiro.
   await page.waitForURL((url) => url.pathname === "/" || url.pathname.startsWith("/conversas/"));
-  await expect(page.locator("[data-realtime]")).toHaveAttribute("data-realtime", "connected");
+  await waitForConnectedAndIdle(page);
 }
 
 export const test = base.extend<Fixtures>({
@@ -125,7 +142,7 @@ export const test = base.extend<Fixtures>({
   gotoConnected: async ({}, provide) => {
     await provide(async (page, path) => {
       await page.goto(path);
-      await expect(page.locator("[data-realtime]")).toHaveAttribute("data-realtime", "connected");
+      await waitForConnectedAndIdle(page);
     });
   },
 
