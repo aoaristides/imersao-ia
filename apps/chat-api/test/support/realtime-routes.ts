@@ -9,6 +9,7 @@ import type {
 } from 'chat-events';
 import { io, type Socket } from 'socket.io-client';
 import type { Env } from '../../src/config/env.schema.js';
+import { ConversationsService } from '../../src/conversations/conversations.service.js';
 import { RealtimeGateway } from '../../src/realtime/realtime.gateway.js';
 import { personRoom } from '../../src/realtime/realtime.types.js';
 import { authRoutes } from './auth-routes.js';
@@ -50,6 +51,7 @@ export function realtimeRoutes(listening: ListeningTestApp) {
   const webOrigin = config.get('WEB_ORIGIN', { infer: true });
   const cookies = authRoutes(app);
   const sockets: TestClientSocket[] = [];
+  const spies: { mockRestore: () => void }[] = [];
 
   return {
     /** Tenta conectar e espera o `connect` ou o `connect_error`, sem reconectar sozinho. */
@@ -150,7 +152,29 @@ export function realtimeRoutes(listening: ListeningTestApp) {
         .emit('sync', { cursor, reset: false });
     },
 
+    /**
+     * Atrasa a conferência de participação da Conversa por `ms`, para o teste ordenar dois
+     * `conversation.open` que terminam fora da ordem em que chegaram (acesso interno, o único
+     * além do `sync`). `closeAll()` desfaz o atraso.
+     */
+    delayMembershipCheck(conversationId: string, ms: number): void {
+      const service = app.get(ConversationsService);
+      const original = service.getForMember.bind(service);
+      const spy = vi
+        .spyOn(service, 'getForMember')
+        .mockImplementation(async (id, personId) => {
+          if (id === conversationId) {
+            await new Promise((resolve) => setTimeout(resolve, ms));
+          }
+          return original(id, personId);
+        });
+      spies.push(spy);
+    },
+
     closeAll(): void {
+      for (const spy of spies.splice(0)) {
+        spy.mockRestore();
+      }
       for (const socket of sockets.splice(0)) {
         socket.close();
       }

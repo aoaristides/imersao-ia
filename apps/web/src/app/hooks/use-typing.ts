@@ -130,9 +130,7 @@ export function useTypingPeople(conversationId: string): Typer[] {
       socket.off("typing.start", onStart);
       socket.off("typing.stop", onStop);
       socket.off("disconnect", onDisconnect);
-      for (const timer of timers.values()) {
-        clearTimeout(timer);
-      }
+      onDisconnect();
     };
   }, [getSocket, conversationId]);
 

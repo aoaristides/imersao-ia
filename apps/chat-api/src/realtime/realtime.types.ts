@@ -8,6 +8,11 @@ export interface SocketData {
   person: SessionPerson;
   /** A Conversa que esta aba abriu (`conversation.open`), a única em cuja sala ela está. */
   conversationId?: string;
+  /**
+   * A Conversa do último `conversation.open` ainda em conferência. Vale o pedido mais novo: um
+   * pedido que termina depois de outro ter chegado não põe o socket na sala.
+   */
+  requestedConversationId?: string;
 }
 
 export type RealtimeServer = Server<

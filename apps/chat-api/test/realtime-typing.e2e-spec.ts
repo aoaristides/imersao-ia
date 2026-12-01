@@ -175,6 +175,86 @@ describe('Digitando em tempo real', () => {
     });
   });
 
+  it('avisa os outros da sala que a Pessoa parou ao fechar a Conversa, sem avisar as abas dela', async () => {
+    const { ana, beto, first } = await twoPeopleInTwoChannels();
+    const anaSecondTab = await realtime.connectAs(ana.token);
+    await realtime.openConversationOrFail(ana.socket, first.id);
+    await realtime.openConversationOrFail(anaSecondTab, first.id);
+    await realtime.openConversationOrFail(beto.socket, first.id);
+    const betoReceived = realtime.collectTyping(beto.socket);
+    const anaSecondTabReceived = realtime.collectTyping(anaSecondTab);
+
+    ana.socket.emit('conversation.close', { conversation_id: first.id });
+
+    const anaPerson = { id: ana.person.id, name: 'Ana Souza' };
+    await vi.waitFor(() =>
+      expect(betoReceived).toEqual([
+        { type: 'typing.stop', conversation_id: first.id, person: anaPerson },
+      ]),
+    );
+    emitTyping(beto.socket, 'typing.start', first.id);
+    await vi.waitFor(() => expect(anaSecondTabReceived.length).toBeGreaterThan(0));
+    expect(anaSecondTabReceived.map((event) => event.type)).toEqual([
+      'typing.start',
+    ]);
+  });
+
+  it('avisa os outros da sala anterior que a Pessoa parou ao abrir outra Conversa', async () => {
+    const { ana, beto, first, second } = await twoPeopleInTwoChannels();
+    await realtime.openConversationOrFail(ana.socket, first.id);
+    await realtime.openConversationOrFail(beto.socket, first.id);
+    const betoReceived = realtime.collectTyping(beto.socket);
+
+    await realtime.openConversation(ana.socket, second.id);
+
+    await vi.waitFor(() =>
+      expect(betoReceived).toEqual([
+        {
+          type: 'typing.stop',
+          conversation_id: first.id,
+          person: { id: ana.person.id, name: 'Ana Souza' },
+        },
+      ]),
+    );
+  });
+
+  it('fica só na Conversa do último pedido quando a conferência do anterior termina depois', async () => {
+    const { ana, beto, first, second } = await twoPeopleInTwoChannels();
+    const betoSecondTab = await realtime.connectAs(beto.token);
+    await realtime.openConversationOrFail(beto.socket, first.id);
+    await realtime.openConversationOrFail(betoSecondTab, second.id);
+    const anaReceived = realtime.collectTyping(ana.socket);
+    realtime.delayMembershipCheck(first.id, 300);
+
+    const [slowAck, fastAck] = await Promise.all([
+      realtime.openConversation(ana.socket, first.id),
+      realtime.openConversation(ana.socket, second.id),
+    ]);
+
+    emitTyping(beto.socket, 'typing.start', first.id);
+    emitTyping(betoSecondTab, 'typing.start', second.id);
+    expect([slowAck, fastAck]).toEqual([{ ok: true }, { ok: true }]);
+    await vi.waitFor(() => expect(anaReceived.length).toBeGreaterThan(0));
+    expect(anaReceived.map((event) => event.conversation_id)).toEqual([
+      second.id,
+    ]);
+  });
+
+  it('não repassa o digitando com o id de uma Conversa que não é a da sala do socket', async () => {
+    const { ana, beto, first, second } = await twoPeopleInTwoChannels();
+    await realtime.openConversationOrFail(ana.socket, first.id);
+    await realtime.openConversationOrFail(beto.socket, second.id);
+    const betoReceived = realtime.collectTyping(beto.socket);
+
+    emitTyping(ana.socket, 'typing.start', second.id);
+
+    // A abertura confirmada, na mesma conexão, garante que o aviso anterior já foi tratado.
+    await realtime.openConversationOrFail(ana.socket, second.id);
+    emitTyping(ana.socket, 'typing.stop', second.id);
+    await vi.waitFor(() => expect(betoReceived.length).toBeGreaterThan(0));
+    expect(betoReceived.map((event) => event.type)).toEqual(['typing.stop']);
+  });
+
   it('ignora o digitando de quem não abriu a Conversa', async () => {
     const { ana, beto, first } = await twoPeopleInTwoChannels();
     await realtime.openConversationOrFail(beto.socket, first.id);

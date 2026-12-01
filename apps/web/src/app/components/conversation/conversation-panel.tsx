@@ -46,8 +46,8 @@ export function ConversationPanel({
   useEffect(() => {
     dropDeliveredRef.current = dropDelivered;
   });
-  // O aviso de que parou sai antes de a aba sair da sala: os efeitos desmontam na ordem destas
-  // chamadas, e a API descarta o aviso de quem já não está na sala.
+  // O aviso de que parou sai antes de a aba sair da sala (os efeitos desmontam na ordem destas
+  // chamadas); a API também o repassa quando a aba sai da sala.
   const announceTyping = useTypingAnnouncer(conversationId);
   useOpenConversation(conversationId);
   const typers = useTypingPeople(conversationId);
