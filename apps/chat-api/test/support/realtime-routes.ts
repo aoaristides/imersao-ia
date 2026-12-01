@@ -1,12 +1,15 @@
 import { ConfigService } from '@nestjs/config';
 import type {
   ClientToServerEvents,
+  ConversationOpenAck,
   MessageCreatedEvent,
   ServerToClientEvents,
   SyncEvent,
+  TypingToClients,
 } from 'chat-events';
 import { io, type Socket } from 'socket.io-client';
 import type { Env } from '../../src/config/env.schema.js';
+import { ConversationsService } from '../../src/conversations/conversations.service.js';
 import { RealtimeGateway } from '../../src/realtime/realtime.gateway.js';
 import { personRoom } from '../../src/realtime/realtime.types.js';
 import { authRoutes } from './auth-routes.js';
@@ -16,6 +19,11 @@ export type TestClientSocket = Socket<
   ServerToClientEvents,
   ClientToServerEvents
 >;
+
+/** Um "digitando" recebido: o evento e a carga. */
+export type TypingReceived = TypingToClients & {
+  type: 'typing.start' | 'typing.stop';
+};
 
 export interface ConnectOptions {
   /** Token da Sessão, mandado no cookie. Sem ele, o cookie não vai. */
@@ -43,6 +51,7 @@ export function realtimeRoutes(listening: ListeningTestApp) {
   const webOrigin = config.get('WEB_ORIGIN', { infer: true });
   const cookies = authRoutes(app);
   const sockets: TestClientSocket[] = [];
+  const spies: { mockRestore: () => void }[] = [];
 
   return {
     /** Tenta conectar e espera o `connect` ou o `connect_error`, sem reconectar sozinho. */
@@ -83,6 +92,39 @@ export function realtimeRoutes(listening: ListeningTestApp) {
       return received;
     },
 
+    /** Abre a Conversa no socket e devolve a confirmação da API. */
+    openConversation(
+      socket: TestClientSocket,
+      conversationId: string,
+    ): Promise<ConversationOpenAck> {
+      return socket.emitWithAck('conversation.open', {
+        conversation_id: conversationId,
+      });
+    },
+
+    /** Abre a Conversa e falha sozinho se a API recusar. */
+    async openConversationOrFail(
+      socket: TestClientSocket,
+      conversationId: string,
+    ): Promise<void> {
+      const ack = await this.openConversation(socket, conversationId);
+      if (!ack.ok) {
+        throw new Error(`Conversa recusada: ${ack.code}`);
+      }
+    },
+
+    /** Guarda, em ordem, os `typing.start` e `typing.stop` que o socket receber daqui em diante. */
+    collectTyping(socket: TestClientSocket): TypingReceived[] {
+      const received: TypingReceived[] = [];
+      socket.on('typing.start', (event) =>
+        received.push({ type: 'typing.start', ...event }),
+      );
+      socket.on('typing.stop', (event) =>
+        received.push({ type: 'typing.stop', ...event }),
+      );
+      return received;
+    },
+
     /** Conecta e falha sozinho se for recusado. */
     async connectAs(token: string): Promise<TestClientSocket> {
       const result = await this.connect({ token });
@@ -110,7 +152,29 @@ export function realtimeRoutes(listening: ListeningTestApp) {
         .emit('sync', { cursor, reset: false });
     },
 
+    /**
+     * Atrasa a conferência de participação da Conversa por `ms`, para o teste ordenar dois
+     * `conversation.open` que terminam fora da ordem em que chegaram (acesso interno, o único
+     * além do `sync`). `closeAll()` desfaz o atraso.
+     */
+    delayMembershipCheck(conversationId: string, ms: number): void {
+      const service = app.get(ConversationsService);
+      const original = service.getForMember.bind(service);
+      const spy = vi
+        .spyOn(service, 'getForMember')
+        .mockImplementation(async (id, personId) => {
+          if (id === conversationId) {
+            await new Promise((resolve) => setTimeout(resolve, ms));
+          }
+          return original(id, personId);
+        });
+      spies.push(spy);
+    },
+
     closeAll(): void {
+      for (const spy of spies.splice(0)) {
+        spy.mockRestore();
+      }
       for (const socket of sockets.splice(0)) {
         socket.close();
       }

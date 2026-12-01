@@ -3,8 +3,10 @@
 import { useEffect, useRef } from "react";
 import { MessageComposer } from "@/app/components/conversation/message-composer";
 import { MessageHistory } from "@/app/components/conversation/message-history";
+import { TypingIndicator } from "@/app/components/conversation/typing-indicator";
 import { useMessageHistory } from "@/app/hooks/use-message-history";
 import { usePendingMessages } from "@/app/hooks/use-pending-messages";
+import { useOpenConversation, useTypingAnnouncer, useTypingPeople } from "@/app/hooks/use-typing";
 import type { Message, MessageAuthor, MessagePage } from "@/app/services/chat-api";
 
 type ConversationPanelProps = {
@@ -44,6 +46,11 @@ export function ConversationPanel({
   useEffect(() => {
     dropDeliveredRef.current = dropDelivered;
   });
+  // O aviso de que parou sai antes de a aba sair da sala (os efeitos desmontam na ordem destas
+  // chamadas); a API também o repassa quando a aba sai da sala.
+  const announceTyping = useTypingAnnouncer(conversationId);
+  useOpenConversation(conversationId);
+  const typers = useTypingPeople(conversationId);
 
   return (
     <>
@@ -62,7 +69,8 @@ export function ConversationPanel({
         olderError={olderError}
         onLoadOlder={loadOlder}
       />
-      <MessageComposer channelName={channelName} onSend={send} />
+      <TypingIndicator typers={typers} />
+      <MessageComposer channelName={channelName} onSend={send} onTextChange={announceTyping} />
     </>
   );
 }

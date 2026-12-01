@@ -11,6 +11,8 @@ type MessageComposerProps = {
   channelName?: string;
   /** Põe a Mensagem na fila de envio, com o texto sem as pontas. A caixa esvazia em seguida. */
   onSend?: (body: string) => void;
+  /** Chamada a cada mudança do texto da caixa, inclusive quando ela esvazia ao enviar. */
+  onTextChange?: (text: string) => void;
   /** Enquanto o histórico não está pronto: a caixa e o botão ficam desabilitados e sem foco. */
   disabled?: boolean;
 };
@@ -20,7 +22,7 @@ type MessageComposerProps = {
  * botão fica desabilitado com o texto vazio ou acima do limite, que mostra quantos caracteres
  * passaram. O foco vai para ela ao abrir e continua nela depois de enviar.
  */
-export function MessageComposer({ channelName, onSend, disabled }: MessageComposerProps) {
+export function MessageComposer({ channelName, onSend, onTextChange, disabled }: MessageComposerProps) {
   const [text, setText] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const canSend = !disabled && canSendText(text);
@@ -39,6 +41,7 @@ export function MessageComposer({ channelName, onSend, disabled }: MessageCompos
     }
     onSend?.(normalizeMessageText(text));
     setText("");
+    onTextChange?.("");
     textareaRef.current?.focus();
   }
 
@@ -55,7 +58,10 @@ export function MessageComposer({ channelName, onSend, disabled }: MessageCompos
         <Textarea
           ref={textareaRef}
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            setText(event.target.value);
+            onTextChange?.(event.target.value);
+          }}
           onKeyDown={handleKeyDown}
           placeholder={label}
           aria-label={label}
