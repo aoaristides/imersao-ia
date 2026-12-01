@@ -6,6 +6,7 @@ import { ConversationsModule } from './conversations/conversations.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { MessagesModule } from './messages/messages.module.js';
 import { PeopleModule } from './people/people.module.js';
+import { RealtimeModule } from './realtime/realtime.module.js';
 import { SessionsModule } from './sessions/sessions.module.js';
 
 @Module({
@@ -16,6 +17,7 @@ import { SessionsModule } from './sessions/sessions.module.js';
     SessionsModule,
     ConversationsModule,
     MessagesModule,
+    RealtimeModule,
   ],
   providers: [
     // Registrados aqui, e não no main.ts, para valerem também nos testes.

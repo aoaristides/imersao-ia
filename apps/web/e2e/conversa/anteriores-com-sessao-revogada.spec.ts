@@ -6,6 +6,7 @@ test("pedir as anteriores com a Sessão revogada leva a Entrar com o endereço d
   person,
   publicChannel: channel,
   seedMessages,
+  gotoConnected,
 }) => {
   const start = Date.now() - 24 * 3_600_000;
   await seedMessages(
@@ -16,7 +17,7 @@ test("pedir as anteriores com a Sessão revogada leva a Entrar com o endereço d
       at: new Date(start + index * 1000),
     })),
   );
-  await page.goto(`/conversas/${channel.id}`);
+  await gotoConnected(page, `/conversas/${channel.id}`);
   const region = page.getByRole("region", { name: `Mensagens de #${channel.name}` });
   await expect(region.getByText("mensagem 60", { exact: true })).toBeInViewport();
   await deleteSessionsOf(person.id);

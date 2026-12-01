@@ -98,3 +98,13 @@ export function insertPerson(name: string): Promise<{ id: string; name: string }
 export function createChannelWithoutMember(): Promise<ChannelRow> {
   return insertChannel({ memberIds: [], nameSuffix: "alheio" });
 }
+
+/** Inclui a Pessoa como Membro de um Canal já criado, direto no banco. */
+export function addMember(conversationId: string, personId: string): Promise<void> {
+  return withChatDatabase(async (client) => {
+    await client.query(
+      "INSERT INTO conversation_members (id, conversation_id, person_id) VALUES ($1, $2, $3)",
+      [randomUUID(), conversationId, personId],
+    );
+  });
+}

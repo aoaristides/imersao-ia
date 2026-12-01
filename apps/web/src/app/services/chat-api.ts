@@ -1,3 +1,4 @@
+import type { MessagePayload } from "chat-events";
 import { cache } from "react";
 import { env } from "@/app/config/env";
 import { initials } from "@/app/utils/initials";
@@ -122,14 +123,8 @@ export type SendMessageResult =
   | { status: "not_found" }
   | { status: "failure" };
 
-type ApiMessage = {
-  id: string;
-  conversation_id: string;
-  client_id: string;
-  author: { id: string; name: string };
-  body: string;
-  created_at: string;
-};
+/** A Mensagem como a API a mostra; o dono do formato é o pacote `chat-events`. */
+type ApiMessage = MessagePayload;
 
 function toMessage(message: ApiMessage): Message {
   return {

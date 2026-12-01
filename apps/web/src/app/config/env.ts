@@ -3,6 +3,9 @@ import { z } from "zod";
 /** Variáveis de ambiente da web, lidas e validadas uma vez, no carregamento do módulo. */
 const envSchema = z.object({
   CHAT_API_URL: z.url(),
+  // Endereço em que o navegador abre o WebSocket da API do chat; lido no servidor e passado ao
+  // provedor cliente, sem `NEXT_PUBLIC_` (spec da F03, "Cliente").
+  CHAT_API_PUBLIC_URL: z.url(),
   SESSION_COOKIE_NAME: z.string().min(1),
   // Vazio vale como ausente: no local o cookie é só de host, sem o atributo Domain.
   SESSION_COOKIE_DOMAIN: z
