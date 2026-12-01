@@ -5,6 +5,7 @@ import { DataSource } from 'typeorm';
 import { uniqueChannelName } from '../../test/support/unique-channel-name.js';
 import { uniqueEmail } from '../../test/support/unique-email.js';
 import type { CommandOutput } from '../accounts/accounts.command.js';
+import { ConversationNotFoundError } from '../conversations/conversation-not-found.error.js';
 import { ConversationsService } from '../conversations/conversations.service.js';
 import { PeopleService } from '../people/people.service.js';
 import { ChannelsCommand } from './channels.command.js';
@@ -214,6 +215,167 @@ describe('ChannelsCommand', () => {
 
     expect(code).toBe(1);
     expect(messages).toEqual([`Canal não encontrado: ${name}.`]);
+  });
+
+  async function createPerson(name: string) {
+    return moduleRef.get(PeopleService).create({
+      email: uniqueEmail(),
+      name,
+      password: 'senha-de-teste-123',
+    });
+  }
+
+  async function createPrivateChannelWithTwoMembers() {
+    const creator = await createPerson('Beto Lima');
+    const second = await createPerson('Carla Dias');
+    const name = uniqueChannelName('privado');
+    const service = moduleRef.get(ConversationsService);
+    const { conversation } = await cls.run(() =>
+      service.createChannel(creator.id, {
+        kind: 'private_channel',
+        name,
+        clientId: randomUUID(),
+      }),
+    );
+    await cls.run(() =>
+      service.addMembers(creator.id, conversation.id, [second.id]),
+    );
+    messages = [];
+    return { name, conversationId: conversation.id, creator, second };
+  }
+
+  async function countMembersOf(conversationId: string): Promise<number> {
+    const rows = await dataSource.query<unknown[]>(
+      'SELECT 1 FROM conversation_members WHERE conversation_id = $1',
+      [conversationId],
+    );
+    return rows.length;
+  }
+
+  it('remove-member apaga a participação da Pessoa no Canal privado', async () => {
+    const { name, conversationId, creator, second } =
+      await createPrivateChannelWithTwoMembers();
+
+    const code = await run(['remove-member', name, second.email]);
+
+    const removedLookup = cls.run(() =>
+      moduleRef
+        .get(ConversationsService)
+        .getForMember(conversationId, second.id),
+    );
+    expect(code).toBe(0);
+    expect(messages).toEqual([`Carla Dias saiu de #${name}.`]);
+    await expect(removedLookup).rejects.toBeInstanceOf(
+      ConversationNotFoundError,
+    );
+    expect(await countMembersOf(conversationId)).toBe(1);
+    await expect(
+      cls.run(() =>
+        moduleRef
+          .get(ConversationsService)
+          .getForMember(conversationId, creator.id),
+      ),
+    ).resolves.toMatchObject({ id: conversationId });
+  });
+
+  it('remove-member aceita o e-mail com outras maiúsculas e espaços', async () => {
+    const { name, conversationId, second } =
+      await createPrivateChannelWithTwoMembers();
+
+    const code = await run([
+      'remove-member',
+      name,
+      `  ${second.email.toUpperCase()} `,
+    ]);
+
+    expect(code).toBe(0);
+    expect(await countMembersOf(conversationId)).toBe(1);
+  });
+
+  interface RefusalScenario {
+    privateName: string;
+    publicName: string;
+    conversationId: string;
+    creatorEmail: string;
+    outsiderEmail: string;
+  }
+
+  /** Um Canal privado só com quem o criou, um Canal público e uma Pessoa fora do privado. */
+  async function createRefusalScenario(): Promise<RefusalScenario> {
+    const { name, conversationId, creator, second } =
+      await createPrivateChannelWithTwoMembers();
+    await dataSource.query(
+      'DELETE FROM conversation_members WHERE conversation_id = $1 AND person_id = $2',
+      [conversationId, second.id],
+    );
+    const publicName = uniqueChannelName();
+    await run(['create', publicName]);
+    messages = [];
+    return {
+      privateName: name,
+      publicName,
+      conversationId,
+      creatorEmail: creator.email,
+      outsiderEmail: second.email,
+    };
+  }
+
+  it.each([
+    {
+      reason: 'um Canal que não existe',
+      target: (s: RefusalScenario) => [
+        `inexistente-${s.privateName}`,
+        s.creatorEmail,
+      ],
+      message: (channel: string) => `Canal não encontrado: ${channel}.`,
+    },
+    {
+      reason: 'um Canal público',
+      target: (s: RefusalScenario) => [s.publicName, s.creatorEmail],
+      message: (channel: string) =>
+        `O Canal #${channel} é público: só se remove Membro de Canal privado.`,
+    },
+    {
+      reason: 'um e-mail sem conta',
+      target: (s: RefusalScenario) => [s.privateName, 'sem-conta@exemplo.test'],
+      message: (_channel: string, email: string) =>
+        `Não existe Pessoa com o e-mail ${email}.`,
+    },
+    {
+      reason: 'uma Pessoa que não é Membro',
+      target: (s: RefusalScenario) => [s.privateName, s.outsiderEmail],
+      message: (channel: string, email: string) =>
+        `${email} não é Membro de #${channel}.`,
+    },
+    {
+      reason: 'o último Membro do Canal',
+      target: (s: RefusalScenario) => [s.privateName, s.creatorEmail],
+      message: (channel: string) =>
+        `${channel} ficaria sem Membros: a última Pessoa de um Canal privado não pode ser removida.`,
+    },
+  ])('remove-member recusa $reason', async ({ target, message }) => {
+    const scenario = await createRefusalScenario();
+    const [channel, email] = target(scenario);
+
+    const code = await run(['remove-member', channel, email]);
+
+    expect(code).toBe(1);
+    expect(messages).toEqual([message(channel, email)]);
+    expect(await countMembersOf(scenario.conversationId)).toBe(1);
+  });
+
+  it.each([
+    { reason: 'sem argumentos', args: ['remove-member'] },
+    { reason: 'só com o nome', args: ['remove-member', 'privado-x'] },
+    {
+      reason: 'com argumento sobrando',
+      args: ['remove-member', 'privado-x', 'a@b.com', 'c'],
+    },
+  ])('remove-member mostra o uso $reason', async ({ args }) => {
+    const code = await run(args);
+
+    expect(code).toBe(2);
+    expect(messages.join(' ')).toContain('pnpm channels remove-member');
   });
 
   it('sai com 2 e mostra o uso para uma operação desconhecida', async () => {

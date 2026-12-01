@@ -47,6 +47,7 @@ docker compose -f compose.yaml exec chat-api <comando>
 | `pnpm channels create <nome> ["<tópico>"]` | Comando de canais: cria o Canal público com o nome (de 1 a 80 caracteres, em minúsculas, só letras, dígitos, `-` e `_`) e o Tópico opcional, e inclui todas as Pessoas como Membros. Recusa nome repetido ou inválido |
 | `pnpm channels set-topic <nome> "<tópico>"` | Troca o Tópico do Canal público, pela mesma regra do `create`; o Tópico vazio (`""`) apaga o Tópico. Recusa nome que não existe (`Canal não encontrado: <nome>.`) e Tópico inválido |
 | `pnpm channels list` | Lista os Canais públicos em ordem alfabética, uma linha por Canal: `#nome (N Membros) Tópico` |
+| `pnpm channels remove-member <nome> <e-mail>` | Remove a Pessoa de um Canal privado: apaga a participação dela e não publica evento, então ela para de receber as Mensagens do Canal na hora e o Canal some da barra lateral ao recarregar a página. Recusa, sem mudar nada, Canal que não existe, Canal público, e-mail sem conta, Pessoa que não é Membro e o último Membro do Canal |
 
 O `pnpm lint` roda com `--fix`: corrige o que dá e aponta o resto. O `pnpm format` reescreve os arquivos com o Prettier.
 
