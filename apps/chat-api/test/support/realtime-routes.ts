@@ -12,6 +12,7 @@ import type { Env } from '../../src/config/env.schema.js';
 import { ConversationsService } from '../../src/conversations/conversations.service.js';
 import { RealtimeGateway } from '../../src/realtime/realtime.gateway.js';
 import { personRoom } from '../../src/realtime/realtime.types.js';
+import { SocketAuthMiddleware } from '../../src/realtime/socket-auth.middleware.js';
 import { authRoutes } from './auth-routes.js';
 import type { ListeningTestApp } from './listen-test-app.js';
 
@@ -39,6 +40,8 @@ export interface ConnectResult {
   syncs: SyncEvent[];
   /** O `connect_error` quando a conexão foi recusada. */
   error?: Error;
+  /** Os `session.ended` e `disconnect` recebidos, guardados desde antes da conexão, em ordem. */
+  lifecycle: ('session.ended' | 'disconnect')[];
 }
 
 /**
@@ -74,15 +77,45 @@ export function realtimeRoutes(listening: ListeningTestApp) {
       sockets.push(socket);
       const syncs: SyncEvent[] = [];
       socket.on('sync', (event) => syncs.push(event));
+      const lifecycle = this.collectLifecycle(socket);
 
       return new Promise((resolve) => {
         socket.once('connect', () =>
-          resolve({ socket, connected: true, syncs }),
+          resolve({ socket, connected: true, syncs, lifecycle }),
         );
         socket.once('connect_error', (error) =>
-          resolve({ socket, connected: false, syncs, error }),
+          resolve({ socket, connected: false, syncs, error, lifecycle }),
         );
       });
+    },
+
+    /**
+     * Segura o handshake logo depois de a Sessão ser autenticada, antes de o socket entrar nas
+     * salas, para o teste agir nessa janela (acesso interno). `authenticated` resolve quando a
+     * autenticação terminou; `release()` deixa o handshake seguir. `closeAll()` desfaz a espera.
+     */
+    holdHandshakeAfterAuth(): {
+      authenticated: Promise<void>;
+      release: () => void;
+    } {
+      const middleware = app.get(SocketAuthMiddleware);
+      const original = middleware.handle.bind(middleware);
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => (release = resolve));
+      let markAuthenticated!: () => void;
+      const authenticated = new Promise<void>(
+        (resolve) => (markAuthenticated = resolve),
+      );
+      const spy = vi
+        .spyOn(middleware, 'handle')
+        .mockImplementation((socket, next) =>
+          original(socket, (error) => {
+            markAuthenticated();
+            void released.then(() => next(error));
+          }),
+        );
+      spies.push(spy);
+      return { authenticated, release };
     },
 
     /** Guarda os `message.created` que o socket receber daqui em diante. */
@@ -123,6 +156,28 @@ export function realtimeRoutes(listening: ListeningTestApp) {
         received.push({ type: 'typing.stop', ...event }),
       );
       return received;
+    },
+
+    /** Guarda, em ordem, os `session.ended` e `disconnect` do socket daqui em diante. */
+    collectLifecycle(socket: TestClientSocket): ('session.ended' | 'disconnect')[] {
+      const received: ('session.ended' | 'disconnect')[] = [];
+      socket.on('session.ended', () => received.push('session.ended'));
+      socket.on('disconnect', () => received.push('disconnect'));
+      return received;
+    },
+
+    /** Guarda os cursores dos `sync` não `reset` que o socket receber daqui em diante (sentinelas). */
+    collectSyncCursors(socket: TestClientSocket): (string | null)[] {
+      const received: (string | null)[] = [];
+      socket.on('sync', (event) => {
+        if (!event.reset) received.push(event.cursor);
+      });
+      return received;
+    },
+
+    /** Roda a reconferência periódica das Sessões agora, em vez de esperar o intervalo (acesso interno). */
+    recheckSessions(): Promise<void> {
+      return app.get(RealtimeGateway).recheckSessions();
     },
 
     /** Conecta e falha sozinho se for recusado. */

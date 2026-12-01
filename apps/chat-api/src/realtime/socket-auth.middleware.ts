@@ -39,6 +39,7 @@ export class SocketAuthMiddleware {
     try {
       const { sessionId, person } = await this.sessions.authenticate(token);
       socket.data.sessionId = sessionId;
+      socket.data.token = token;
       socket.data.person = person;
       next();
     } catch (error) {

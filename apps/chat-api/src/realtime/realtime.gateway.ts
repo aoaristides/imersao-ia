@@ -7,10 +7,13 @@ import {
   WebSocketGateway,
   WebSocketServer,
 } from '@nestjs/websockets';
-import { Inject } from '@nestjs/common';
+import { Inject, Logger, type OnModuleDestroy } from '@nestjs/common';
 import type { ConversationOpenAck } from 'chat-events';
 import { ConversationNotFoundError } from '../conversations/conversation-not-found.error.js';
 import { ConversationsService } from '../conversations/conversations.service.js';
+import { SessionsService } from '../sessions/sessions.service.js';
+import { UnauthenticatedError } from '../sessions/unauthenticated.error.js';
+import { SESSION_RECHECK_INTERVAL_MS } from './realtime-values.js';
 import { SocketAuthMiddleware } from './socket-auth.middleware.js';
 import {
   conversationRoom,
@@ -35,20 +38,84 @@ function conversationIdOf(payload: unknown): string | undefined {
  * que passa só entre as abas da sala da Conversa, sem banco e sem Redis.
  */
 @WebSocketGateway()
-export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
+export class RealtimeGateway
+  implements OnGatewayInit, OnGatewayConnection, OnModuleDestroy
+{
   @WebSocketServer() server: RealtimeServer;
+
+  private readonly logger = new Logger(RealtimeGateway.name);
+  private recheckTimer: ReturnType<typeof setInterval> | undefined;
+  private isRechecking = false;
+  private stopListeningToEndedSessions: (() => void) | undefined;
 
   constructor(
     @Inject(SocketAuthMiddleware)
     private readonly auth: SocketAuthMiddleware,
     @Inject(ConversationsService)
     private readonly conversations: ConversationsService,
+    @Inject(SessionsService)
+    private readonly sessions: SessionsService,
   ) {}
 
   afterInit(server: RealtimeServer): void {
     server.use((socket, next) => {
       void this.auth.handle(socket, next);
     });
+    // O sair avisa na hora; a revogação e o vencimento, que acontecem fora deste processo, só
+    // aparecem na reconferência periódica.
+    this.stopListeningToEndedSessions = this.sessions.onSessionEnded(
+      (sessionId) => this.endSession(sessionId),
+    );
+    this.recheckTimer = setInterval(() => {
+      void this.recheckSessions();
+    }, SESSION_RECHECK_INTERVAL_MS);
+    // O timer não segura o processo aberto no encerramento.
+    this.recheckTimer.unref();
+  }
+
+  onModuleDestroy(): void {
+    clearInterval(this.recheckTimer);
+    this.stopListeningToEndedSessions?.();
+  }
+
+  /** A Sessão acabou (sair): avisa e desconecta os sockets da sala dela, e só os dela. */
+  private endSession(sessionId: string): void {
+    const room = sessionRoom(sessionId);
+    this.server.to(room).emit('session.ended');
+    this.server.in(room).disconnectSockets(true);
+  }
+
+  /**
+   * Reconfere a Sessão dos sockets conectados, uma vez por Sessão, pelo mesmo `authenticate` do
+   * REST (que também a renova, no máximo uma vez por intervalo de renovação). Com a Sessão
+   * vencida ou revogada, emite `session.ended` e desconecta os sockets dela. Uma falha da
+   * infraestrutura (o banco fora) não derruba ninguém: os sockets ficam e a próxima volta tenta
+   * de novo. Chamado pelo timer; os testes o chamam direto.
+   */
+  async recheckSessions(): Promise<void> {
+    if (this.isRechecking) {
+      return;
+    }
+    this.isRechecking = true;
+    try {
+      const tokens = new Map<string, string>();
+      for (const socket of this.server.sockets.sockets.values()) {
+        tokens.set(socket.data.sessionId, socket.data.token);
+      }
+      for (const [sessionId, token] of tokens) {
+        try {
+          await this.sessions.authenticate(token);
+        } catch (error) {
+          if (error instanceof UnauthenticatedError) {
+            this.endSession(sessionId);
+          } else {
+            this.logger.error('Falha ao reconferir a Sessão.', error);
+          }
+        }
+      }
+    } finally {
+      this.isRechecking = false;
+    }
   }
 
   /**
@@ -61,6 +128,13 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
       personRoom(client.data.person.id),
       sessionRoom(client.data.sessionId),
     ]);
+    // Um sair entre a autenticação do handshake e o `join` acima não alcançou este socket. Só
+    // agora a sala garante que o aviso chega, então a Sessão é conferida de novo.
+    if (!(await this.sessions.isActive(client.data.sessionId))) {
+      client.emit('session.ended');
+      client.disconnect(true);
+      return;
+    }
     client.emit('sync', { cursor: null, reset: true });
   }
 
