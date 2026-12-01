@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { createChannelAction } from "@/app/actions/create-channel";
 import { Button } from "@/app/components/ui/button";
 import { DialogClose, DialogContent } from "@/app/components/ui/dialog";
@@ -43,6 +43,30 @@ export function CreateChannelDialog({
   const [topic, setTopic] = useState("");
   const [error, setError] = useState<CreateError | null>(null);
   const takenName = error?.kind === "name_taken" ? error.name : null;
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const isComposingRef = useRef(false);
+  // Onde o cursor deve ficar depois do ajuste do nome; o React devolve o cursor ao fim quando o
+  // valor muda (ou volta ao que era, se o caractere foi recusado).
+  const cursorRef = useRef<number | null>(null);
+  const [, setAdjustCount] = useState(0);
+
+  useLayoutEffect(() => {
+    if (cursorRef.current !== null) {
+      nameInputRef.current?.setSelectionRange(cursorRef.current, cursorRef.current);
+      cursorRef.current = null;
+    }
+  });
+
+  /** Ajusta o nome à regra da API e mantém o cursor onde a Pessoa digitou, mesmo no meio do texto. */
+  function adjustName(input: HTMLInputElement) {
+    const raw = input.value;
+    const cursor = input.selectionStart ?? raw.length;
+    const adjusted = normalizeChannelNameInput(raw);
+    cursorRef.current = Math.min(normalizeChannelNameInput(raw.slice(0, cursor)).length, adjusted.length);
+    setName(adjusted);
+    // Força a renderização que devolve o cursor, também quando o caractere recusado não muda o nome.
+    setAdjustCount((count) => count + 1);
+  }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -83,17 +107,31 @@ export function CreateChannelDialog({
               #
             </span>
             <Input
+              ref={nameInputRef}
               id={nameId}
               value={name}
               onChange={(event) => {
-                setName(normalizeChannelNameInput(event.target.value));
                 setError((current) => (current?.kind === "name_taken" ? null : current));
+                if (isComposingRef.current) {
+                  // Na composição (tecla morta, IME) o texto parcial passa como está: normalizar
+                  // agora cancelaria a composição. O ajuste vem no `compositionend`.
+                  setName(event.currentTarget.value);
+                  return;
+                }
+                adjustName(event.currentTarget);
+              }}
+              onCompositionStart={() => {
+                isComposingRef.current = true;
+              }}
+              onCompositionEnd={(event) => {
+                isComposingRef.current = false;
+                adjustName(event.currentTarget);
               }}
               aria-invalid={takenName ? true : undefined}
               aria-describedby={takenName ? fieldErrorId(nameId) : hintId}
               autoComplete="off"
               spellCheck={false}
-              className="pl-7"
+              className="pl-8"
             />
           </div>
           {!takenName && (

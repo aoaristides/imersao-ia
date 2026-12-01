@@ -122,6 +122,21 @@ export function deleteChannelsCreatedBy(personId: string): Promise<void> {
   });
 }
 
+/**
+ * Apaga os Canais que os testes deixaram: os criados por uma Pessoa de teste (`e2e-%@teste.local`)
+ * e os Canais públicos `e2e-` sem criador, que ficam assim quando a Pessoa de teste que os criou
+ * é apagada (`ON DELETE SET NULL`). Nenhum outro DELETE: os Canais das Pessoas reais não casam.
+ */
+export function deleteLeftoverTestChannels(): Promise<void> {
+  return withChatDatabase(async (client) => {
+    await client.query(
+      `DELETE FROM conversations
+        WHERE created_by IN (SELECT id FROM people WHERE email LIKE 'e2e-%@teste.local')
+           OR (kind = 'public_channel' AND created_by IS NULL AND name LIKE 'e2e-%')`,
+    );
+  });
+}
+
 /** Inclui a Pessoa como Membro de um Canal já criado, direto no banco. */
 export function addMember(conversationId: string, personId: string): Promise<void> {
   return withChatDatabase(async (client) => {

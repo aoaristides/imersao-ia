@@ -65,6 +65,16 @@ os frames foram conferidos de novo.
     foi medida no Figma por causa do acesso recusado.
   - O frame de Falha ao criar foi lido só pela captura: o texto, a posição acima dos botões e a cor
     batem, mas as medidas finas (margens) não foram conferidas.
+- **Recuo do texto do nome.** As capturas foram feitas com o recuo de 28 px (fora da escala do
+  design system); depois da revisão, o campo usa `pl-8` (32 px) e o diálogo se centraliza com
+  `inset-x-4` e `mx-auto`, sem valor arbitrário (as capturas não foram refeitas, e o diálogo mantém
+  512 px). Na captura do Figma, o texto do nome começa a cerca de 36 px da borda do campo (medido na
+  imagem, sem acesso ao Figma): `pl-8` é o passo da escala mais próximo sem passar dele, e o texto
+  da web fica uns 4 px antes do frame. O `#` fica a 12 px da borda, contra uns 14 px no frame.
+- **Tecla morta e cursor.** A composição (tecla morta, IME) e o cursor no meio do nome foram
+  provados pelo Playwright com eventos de composição pelo CDP (`Input.imeSetComposition`). Com um
+  teclado real (ABNT no macOS: ´ e depois `a`), a conferência manual continua útil: digitar `´` + `a`
+  no campo Nome deve mostrar `á`, sem apagar o acento no meio.
 - **Estados de interação** (hover, foco e desabilitado) foram conferidos nas medidas: o foco do campo
   é a borda `focus` (`rgb(29, 155, 209)`) com o anel, o erro usa `danger`, e o hover do primário
   `primary-hover` (`rgb(0, 107, 79)` no claro e `rgb(20, 133, 103)` no escuro).

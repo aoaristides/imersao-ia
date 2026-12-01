@@ -33,8 +33,9 @@ describe("normalizeChannelNameInput", () => {
 });
 
 describe("normalizeTopicInput", () => {
-  it("tira as quebras de linha", () => {
-    expect(normalizeTopicInput("Metas\ne\r\nprioridades")).toBe("Metase" + "prioridades");
+  it("troca cada quebra de linha, ou sequência delas, por um espaço", () => {
+    expect(normalizeTopicInput("Metas\ne\r\nprioridades")).toBe("Metas e prioridades");
+    expect(normalizeTopicInput("a\n\n\nb")).toBe("a b");
   });
 
   it("corta em 250 pontos de código", () => {

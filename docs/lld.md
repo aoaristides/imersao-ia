@@ -1032,6 +1032,13 @@ usuário conecta num banco que não é o seu. Senhas iguais ao nome do usuário,
 - **Dados dos testes da web:** o Playwright roda contra o ambiente de desenvolvimento, no banco
   `chat`. Cada teste cria a própria Pessoa, com e-mail de prefixo `e2e-` no domínio `teste.local`,
   e as Pessoas de teste ficam no banco até serem apagadas pelo prefixo ou por um `down -v`.
+  Os testes que criam um Canal público pela tela (`e2e/canais-publicos/`) põem todas as Pessoas do
+  banco, inclusive as contas reais de quem desenvolve, como Membros do Canal `e2e-` por alguns
+  segundos. Rodam num projeto do Playwright à parte, um teste por vez e depois do projeto principal;
+  cada teste apaga, ao terminar, os Canais criados pela própria Pessoa de teste; e um passo de
+  limpeza, antes deles, apaga o que um processo que caiu deixou: os Canais criados por Pessoas
+  `e2e-%@teste.local` e os Canais públicos `e2e-` sem criador, que sobram quando a Pessoa de teste é
+  apagada (`ON DELETE SET NULL`).
 - **Banco dos testes do Serviço de agentes:** `agents_test`, apagado, criado de novo e migrado a
   cada execução dos testes de integração, pelo mesmo motivo e pelo mesmo caminho do `chat_test`
   ([spec da F10](funcionalidades/10-conexao-de-agentes/spec.md), seção "Decisões de

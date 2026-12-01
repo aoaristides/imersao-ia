@@ -34,6 +34,15 @@ describe('Criação de Canal público', () => {
       .send(body);
   }
 
+  /** Atalho do Arrange: cria o Canal e falha sozinho se a resposta não for 201. */
+  async function createOrFail(
+    cookie: string,
+    body: Record<string, unknown>,
+  ): Promise<{ id: string; name: string }> {
+    const response = await create(cookie, body).expect(201);
+    return response.body.conversation as { id: string; name: string };
+  }
+
   async function countByCreator(
     creatorId: string,
     clientId: string,
@@ -82,7 +91,7 @@ describe('Criação de Canal público', () => {
   it('o reenvio com o mesmo client_id devolve o mesmo Canal, mesmo com outro nome', async () => {
     const { person, cookie } = await signIn();
     const clientId = randomUUID();
-    const first = await create(cookie, {
+    const first = await createOrFail(cookie, {
       kind: 'public_channel',
       name: uniqueChannelName(),
       client_id: clientId,
@@ -96,7 +105,13 @@ describe('Criação de Canal público', () => {
     });
 
     expect(second.status).toBe(201);
-    expect(second.body).toEqual(first.body);
+    expect(second.body.conversation).toEqual({
+      id: first.id,
+      kind: 'public_channel',
+      name: first.name,
+      topic: null,
+      member_count: expect.any(Number),
+    });
     expect(await countByCreator(person.id, clientId)).toBe(1);
   });
 
@@ -104,7 +119,7 @@ describe('Criação de Canal público', () => {
     const first = await signIn();
     const second = await signIn();
     const clientId = randomUUID();
-    const original = await create(first.cookie, {
+    const original = await createOrFail(first.cookie, {
       kind: 'public_channel',
       name: uniqueChannelName(),
       client_id: clientId,
@@ -117,15 +132,55 @@ describe('Criação de Canal público', () => {
     });
 
     expect(response.status).toBe(201);
-    expect(response.body.conversation.id).not.toBe(
-      original.body.conversation.id,
-    );
+    expect(response.body.conversation.id).not.toBe(original.id);
+  });
+
+  it('dois pedidos simultâneos com o mesmo client_id devolvem o mesmo Canal', async () => {
+    const { person, cookie } = await signIn();
+    const clientId = randomUUID();
+    const body = {
+      kind: 'public_channel',
+      name: uniqueChannelName(),
+      client_id: clientId,
+    };
+
+    const [first, second] = await Promise.all([
+      create(cookie, body),
+      create(cookie, body),
+    ]);
+
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(201);
+    expect(second.body.conversation.id).toBe(first.body.conversation.id);
+    expect(await countByCreator(person.id, clientId)).toBe(1);
+  });
+
+  it('dois pedidos simultâneos com o mesmo nome e client_id diferentes dão um 201 e um 409', async () => {
+    const { cookie } = await signIn();
+    const name = uniqueChannelName();
+
+    const responses = await Promise.all([
+      create(cookie, {
+        kind: 'public_channel',
+        name,
+        client_id: randomUUID(),
+      }),
+      create(cookie, {
+        kind: 'public_channel',
+        name,
+        client_id: randomUUID(),
+      }),
+    ]);
+
+    expect(
+      responses.map((response) => response.status).sort((a, b) => a - b),
+    ).toEqual([201, 409]);
   });
 
   it('nome repetido responde 409 com o nome no detail', async () => {
     const { cookie } = await signIn();
     const name = uniqueChannelName();
-    await create(cookie, {
+    await createOrFail(cookie, {
       kind: 'public_channel',
       name,
       client_id: randomUUID(),

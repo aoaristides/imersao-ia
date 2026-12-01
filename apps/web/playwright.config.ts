@@ -20,12 +20,20 @@ export default defineConfig({
     },
     // Criar um Canal público pela tela inclui todas as Pessoas do banco, e por isso quebraria os
     // testes que contam com uma Pessoa fora de qualquer Canal. Estes rodam depois do projeto
-    // principal, sem paralelismo dentro do arquivo, e cada teste apaga no fim os Canais que criou.
+    // principal e depois da limpeza, um teste por vez (LLD, "Ambiente de desenvolvimento", "Dados
+    // dos testes da web"), e cada teste apaga no fim os Canais que criou.
+    {
+      name: "limpeza-canais",
+      testMatch: /canais-publicos\/limpeza\.setup\.ts/,
+      dependencies: ["chromium"],
+      use: { ...devices["Desktop Chrome"], headless: true },
+    },
     {
       name: "canais-publicos",
       testMatch: /canais-publicos\/.*\.spec\.ts/,
-      dependencies: ["chromium"],
+      dependencies: ["limpeza-canais"],
       fullyParallel: false,
+      workers: 1,
       use: { ...devices["Desktop Chrome"], headless: true },
     },
   ],

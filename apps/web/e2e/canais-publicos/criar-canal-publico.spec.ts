@@ -1,3 +1,4 @@
+import { countChannelsNamed } from "../support/database";
 import { expect, test } from "./fixtures";
 
 const TOPIC = "Metas e prioridades do trimestre";
@@ -37,6 +38,38 @@ test("o nome digitado com maiúsculas e espaços aparece normalizado", async ({ 
   await expect(nameField).toHaveValue("planejamento-q4");
 });
 
+test("o caractere recusado no meio do nome não move o cursor", async ({ loggedInPage: page }) => {
+  await page.getByRole("button", { name: "Adicionar canal" }).click();
+  const nameField = page.getByRole("dialog", { name: "Criar canal" }).getByLabel("Nome");
+  await nameField.pressSequentially("abcd");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+
+  await page.keyboard.type("!");
+  await page.keyboard.type("X");
+
+  await expect(nameField).toHaveValue("abxcd");
+});
+
+test("a tecla morta compõe o caractere sem a normalização cancelar a composição", async ({
+  loggedInPage: page,
+}) => {
+  await page.getByRole("button", { name: "Adicionar canal" }).click();
+  const nameField = page.getByRole("dialog", { name: "Criar canal" }).getByLabel("Nome");
+  await nameField.focus();
+  const cdp = await page.context().newCDPSession(page);
+
+  // O acento morto (´) e depois o A maiúsculo, como no teclado ABNT do macOS.
+  await cdp.send("Input.imeSetComposition", { text: "´", selectionStart: 1, selectionEnd: 1 });
+
+  // Durante a composição o texto parcial fica como está: o ´ ainda não é um caractere do nome.
+  await expect(nameField).toHaveValue("´");
+  await cdp.send("Input.imeSetComposition", { text: "Á", selectionStart: 1, selectionEnd: 1 });
+  await cdp.send("Input.insertText", { text: "Á" });
+
+  await expect(nameField).toHaveValue("á");
+});
+
 test("mostra Enviando enquanto o Canal é criado", async ({ loggedInPage: page, typedName }) => {
   await page.route("**/*", async (route) => {
     if (route.request().headers()["next-action"]) {
@@ -66,8 +99,8 @@ test("Esc fecha sem criar e devolve o foco a Adicionar canal", async ({ loggedIn
 
   await expect(dialog).toBeHidden();
   await expect(action).toBeFocused();
-  await expect(page).not.toHaveURL(/\/conversas\//);
   await expect(page.getByRole("link", { name: typedName.normalized })).toHaveCount(0);
+  expect(await countChannelsNamed(typedName.normalized)).toBe(0);
 });
 
 test("o nome repetido aparece no campo", async ({ loggedInPage: page, publicChannel: channel }) => {
