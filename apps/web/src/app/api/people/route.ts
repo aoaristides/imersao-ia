@@ -3,13 +3,14 @@ import { searchPeople } from "@/app/services/chat-api";
 import { getSessionToken } from "@/app/services/session-cookie";
 
 const PROBLEM_TITLES: Record<number, string> = {
+  400: "Bad Request",
   401: "Unauthorized",
   404: "Not Found",
   502: "Bad Gateway",
 };
 
 /** Resposta de erro `application/problem+json` (LLD, "Erros"). */
-function problem(status: 401 | 404 | 502, code: string, detail: string): Response {
+function problem(status: 400 | 401 | 404 | 502, code: string, detail: string): Response {
   return new Response(
     JSON.stringify({ type: "about:blank", title: PROBLEM_TITLES[status], status, detail, code }),
     { status, headers: { "Content-Type": "application/problem+json" } },
@@ -32,6 +33,8 @@ export async function GET(request: NextRequest) {
   switch (result.status) {
     case "ok":
       return Response.json({ people: result.people }, { headers: { "Cache-Control": "no-store" } });
+    case "invalid":
+      return problem(400, "validation_failed", "A requisição tem dados inválidos.");
     case "unauthenticated":
       return problem(401, "unauthenticated", "A sessão não existe ou não vale mais.");
     case "not_found":

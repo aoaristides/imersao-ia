@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { DataSource } from 'typeorm';
 import { authRoutes } from './support/auth-routes.js';
 import { createTestApp } from './support/create-test-app.js';
 import { membershipRoutes } from './support/membership-routes.js';
@@ -137,19 +138,60 @@ describe('Busca de Pessoas', () => {
     expect(namesOf(response)).toEqual(names.slice(0, 20));
   }, 30_000);
 
-  it('com q vazio devolve as primeiras em ordem alfabética, até 20', async () => {
+  it('com q vazio devolve as 20 primeiras em ordem alfabética', async () => {
     const { cookie, channel } = await searcherWithChannel();
-    await auth.createPerson({ name: 'Zélia Qualquer' });
+    const tag = uniqueTag();
+    // Nomes que começam com dígito vêm antes dos nomes com letra: o banco de testes é compartilhado
+    // e guarda as Pessoas de outras rodadas, então as primeiras 20 são lidas dele, direto.
+    await Promise.all(
+      Array.from({ length: 21 }, (_, index) =>
+        auth.createPerson({
+          name: `0 ${tag} ${String(index + 1).padStart(2, '0')}`,
+        }),
+      ),
+    );
+    const firstTwenty = await app.get(DataSource).query<{ name: string }[]>(
+      `SELECT name FROM people
+          WHERE id NOT IN (SELECT person_id FROM conversation_members WHERE conversation_id = $1)
+          ORDER BY name COLLATE "pt-BR-x-icu", id
+          LIMIT 20`,
+      [channel.id],
+    );
 
     const response = await search(cookie, { not_member_of: channel.id });
 
-    const names = namesOf(response);
-    const collator = new Intl.Collator('pt-BR', { sensitivity: 'base' });
     expect(response.status).toBe(200);
-    expect(names.length).toBeGreaterThan(0);
-    expect(names.length).toBeLessThanOrEqual(20);
-    expect(names).toEqual([...names].sort(collator.compare));
-  });
+    expect(namesOf(response)).toEqual(firstTwenty.map((row) => row.name));
+    expect(namesOf(response).every((name) => name.startsWith('0 '))).toBe(true);
+  }, 30_000);
+
+  it('corta os 20 pela ordem pt-BR, que não ignora espaço nem pontuação', async () => {
+    const { cookie, channel } = await searcherWithChannel();
+    const tag = uniqueTag();
+    // 17 nomes antes de "ana" põem os 4 nomes seguintes na fronteira do corte: a ordem do pt-BR
+    // é "ana zé", "ana-c", "anab", "anad" (a do `en_US` da libc, que ignora espaço e hífen, é
+    // "anab", "ana-c", "anad", "ana zé" e cortaria outro nome).
+    const fillers = Array.from(
+      { length: 17 },
+      (_, index) => `${tag} aa${String(index + 1).padStart(2, '0')}`,
+    );
+    const boundary = [
+      `${tag} ana zé`,
+      `${tag} ana-c`,
+      `${tag} anab`,
+      `${tag} anad`,
+    ];
+    await Promise.all(
+      [...fillers, ...boundary].map((name) => auth.createPerson({ name })),
+    );
+
+    const response = await search(cookie, {
+      q: tag,
+      not_member_of: channel.id,
+    });
+
+    expect(namesOf(response)).toEqual([...fillers, ...boundary.slice(0, 3)]);
+  }, 30_000);
 
   it('responde 404 para quem não é Membro', async () => {
     const owner = await searcherWithChannel();

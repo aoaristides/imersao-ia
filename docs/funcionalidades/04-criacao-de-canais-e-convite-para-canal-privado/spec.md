@@ -75,7 +75,9 @@ Unicidade parcial em (`created_by`, `client_id`) onde os dois não são nulos.
 - `not_member_of` é obrigatório nesta funcionalidade: quem busca precisa ser Membro daquela Conversa
   (a mesma conferência de participação), e os Membros dela ficam fora do resultado.
 - Até o `limite da busca de Pessoas` (LLD, "Valores e configuração"), em ordem alfabética. Com `q`
-  vazio, as primeiras em ordem alfabética.
+  vazio, as primeiras em ordem alfabética. O corte de 20 é feito no banco pela collation ICU
+  `pt-BR-x-icu`, que não ignora espaço nem pontuação como a `en_US` da libc, para coincidir com o
+  `Intl.Collator('pt-BR')` que reordena o resultado.
 - A F05 reaproveita a rota, com o `@usuário` e sem `not_member_of`.
 
 ### Rotas (API do chat)
@@ -102,10 +104,16 @@ Todas `planejadas`, autenticadas pelo guard da F01 e com o corpo de erro da rule
 ### Módulos (API do chat)
 
 - `conversations`: o service ganha criar Canal pelo produto, adicionar ao Canal, listar Membros e
-  remover Membro (comando). O controller ganha as três rotas de Conversas. O service que orquestra
-  a criação e a adição publica o evento depois do commit, como o envio de Mensagem.
-- `people`: o service ganha a busca, e um controller novo, a rota `GET /v1/people`. A conferência
-  de `not_member_of` chama o service de Conversas.
+  remover Membro (comando). O controller ganha `GET /v1/conversations/:id/members`. A criação
+  (`POST /v1/conversations`) é orquestrada pelo `ChannelCreationModule`, que grava pelo service de
+  Conversas e publica o evento depois do commit, como o envio de Mensagem; fica à parte para não
+  fechar um ciclo com o tempo real.
+- `memberships`: a busca de Pessoas (`GET /v1/people`) e a adição ao Canal privado
+  (`POST /v1/conversations/:id/members`), com o `MembershipsService` que orquestra e publica o
+  evento depois do commit. Fica num módulo próprio porque `people` não pode importar
+  `conversations` (que já importa `people`) e o tempo real já depende de `conversations`. O
+  `people` ganha só o método de busca no service; a conferência de `not_member_of` chama o service
+  de Conversas a partir do `memberships`.
 - `realtime`: o publisher ganha `memberAdded`, com o mesmo tratamento do Redis fora ou travado da
   F03 (spec da F03, "Eventos por Pessoa e reconexão").
 

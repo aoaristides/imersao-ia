@@ -237,6 +237,7 @@ export type PersonOption = { id: string; name: string; initials: string };
 
 export type SearchPeopleResult =
   | { status: "ok"; people: PersonOption[] }
+  | { status: "invalid" }
   | { status: "unauthenticated" }
   | { status: "not_found" }
   | { status: "failure" };
@@ -258,6 +259,9 @@ export async function searchPeople(
       status: "ok",
       people: body.people.map((person) => ({ id: person.id, name: person.name, initials: initials(person.name) })),
     };
+  }
+  if (response?.status === 400) {
+    return { status: "invalid" };
   }
   if (response?.status === 404) {
     return { status: "not_found" };

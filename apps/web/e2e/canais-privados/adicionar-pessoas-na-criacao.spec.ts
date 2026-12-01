@@ -101,6 +101,24 @@ test("sem resultado, o passo diz que ninguém foi encontrado", async ({ loggedIn
 
   await searchBox(step).fill(`nenhuma-${uniqueTag()}`);
 
-  await expect(step.getByText("Ninguém encontrado com esse nome.")).toBeVisible();
+  await expect(step.getByRole("status")).toHaveText("Ninguém encontrado com esse nome.");
   await expect(step.getByRole("button", { name: "Adicionar" })).toBeDisabled();
+});
+
+test("a região de status anuncia a quantidade de pessoas encontradas, só depois da busca", async ({
+  loggedInPage: page,
+  typedName,
+  createOtherPerson,
+}) => {
+  const tag = uniqueTag();
+  await createOtherPerson(`Élida ${tag}`);
+  await createOtherPerson(`Elias ${tag}`);
+  const step = await startPrivateChannelThroughDialog(page, typedName.typed, typedName.normalized);
+  const status = step.getByRole("status");
+
+  await searchBox(step).fill(tag);
+
+  await expect(status).toHaveText("2 pessoas encontradas");
+  await searchBox(step).fill(`elida ${tag}`);
+  await expect(status).toHaveText("1 pessoa encontrada");
 });

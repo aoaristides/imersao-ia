@@ -16,6 +16,11 @@ const PEOPLE_SEARCH_DEBOUNCE_MS = 200;
 const ADD_FAILURE_MESSAGE = "Não foi possível adicionar as pessoas. Tente de novo.";
 const SEARCH_FAILURE_MESSAGE = "Não foi possível buscar as pessoas. Tente de novo.";
 
+/** A contagem que o leitor de tela anuncia quando uma busca termina. */
+function foundCountMessage(count: number): string {
+  return count === 1 ? "1 pessoa encontrada" : `${count} pessoas encontradas`;
+}
+
 type AddPeopleStepProps = {
   /** O Canal privado a que as Pessoas serão adicionadas. */
   conversation: { id: string; name: string | null };
@@ -180,7 +185,12 @@ export function AddPeopleStep({
             ))}
           </ul>
         )}
-        {hasNoResults && <p className="py-2 text-body text-fg-muted">Ninguém encontrado com esse nome.</p>}
+        {/* A região existe desde o início, para o leitor de tela anunciar o que entra nela. O texto só
+            muda quando uma busca termina (depois da espera), e não a cada tecla. */}
+        <div role="status" className={hasNoResults ? "py-2 text-body text-fg-muted" : "sr-only"}>
+          {hasNoResults && "Ninguém encontrado com esse nome."}
+          {results !== null && results.length > 0 && !hasSearchFailed && foundCountMessage(results.length)}
+        </div>
         {hasSearchFailed && (
           <p role="alert" className="text-small text-danger-fg">
             {SEARCH_FAILURE_MESSAGE}

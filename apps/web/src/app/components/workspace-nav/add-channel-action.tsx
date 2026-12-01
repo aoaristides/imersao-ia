@@ -91,7 +91,11 @@ export function AddChannelAction({ onCreated }: { onCreated: (conversation: Conv
           conversation={addingTo}
           isSubmitting={isSubmitting}
           onSubmittingChange={setIsSubmitting}
-          onAdded={() => finish(addingTo)}
+          onAdded={(memberCount) => {
+            // A resposta da adição traz a quantidade de Membros; a lista só a aceita se for maior.
+            onCreated({ ...addingTo, memberCount });
+            finish(addingTo);
+          }}
           onCloseAutoFocus={keepFocusAfterCreating}
         />
       )}

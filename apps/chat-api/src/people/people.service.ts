@@ -57,8 +57,10 @@ export class PeopleService {
 
   /**
    * Busca Pessoas pelo nome, sem diferenciar maiúsculas, minúsculas nem acentos, e deixa de fora
-   * as de `excludeIds`. Os `%`, `_` e `\` do texto valem como literais. Devolve até `limit`, nas
-   * primeiras pelo nome sem acento; `q` vazio devolve as primeiras de todas. Só `id` e `name`.
+   * as de `excludeIds`. Os `%`, `_` e `\` do texto valem como literais. Devolve até `limit`, as
+   * primeiras na ordem pt-BR do ICU (`pt-BR-x-icu`), a mesma do `Intl.Collator('pt-BR')`, que não
+   * ignora espaço nem pontuação como a collation `en_US` da libc; `q` vazio devolve as primeiras
+   * de todas. Só `id` e `name`.
    */
   async search(
     q: string,
@@ -77,8 +79,7 @@ export class PeopleService {
       );
     }
     return query
-      .orderBy('unaccent(lower(person.name))', 'ASC')
-      .addOrderBy('person.name', 'ASC')
+      .orderBy('person.name COLLATE "pt-BR-x-icu"', 'ASC')
       .addOrderBy('person.id', 'ASC')
       .limit(limit)
       .getMany();
