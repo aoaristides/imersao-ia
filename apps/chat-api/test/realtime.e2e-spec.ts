@@ -43,6 +43,20 @@ describe('Tempo real', () => {
     expect(result.connected).toBe(true);
   });
 
+  it('o servidor usa o ping do WebSocket', async () => {
+    const { token } = await loginNewPerson();
+
+    const { socket } = await realtime.connect({ token });
+
+    // O cliente guarda o que o servidor anuncia na abertura da conexão, em campos privados
+    // (os públicos `pingInterval` e `pingTimeout` do engine.io-client nunca são preenchidos).
+    const engine = socket.io.engine as unknown as {
+      _pingInterval: number;
+      _pingTimeout: number;
+    };
+    expect([engine._pingInterval, engine._pingTimeout]).toEqual([10_000, 5_000]);
+  });
+
   it('conecta os sockets de Pessoas diferentes ao mesmo tempo', async () => {
     const ana = await loginNewPerson();
     const beto = await loginNewPerson();
