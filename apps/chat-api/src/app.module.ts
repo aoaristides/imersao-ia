@@ -5,6 +5,7 @@ import { AppConfigModule } from './config/config.module.js';
 import { ChannelCreationModule } from './conversations/channel-creation.module.js';
 import { ConversationsModule } from './conversations/conversations.module.js';
 import { DatabaseModule } from './database/database.module.js';
+import { MembershipsModule } from './memberships/memberships.module.js';
 import { MessagesModule } from './messages/messages.module.js';
 import { PeopleModule } from './people/people.module.js';
 import { RealtimeModule } from './realtime/realtime.module.js';
@@ -18,6 +19,7 @@ import { SessionsModule } from './sessions/sessions.module.js';
     SessionsModule,
     ConversationsModule,
     ChannelCreationModule,
+    MembershipsModule,
     MessagesModule,
     RealtimeModule,
   ],

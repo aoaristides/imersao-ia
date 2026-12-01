@@ -40,21 +40,32 @@ export class RealtimePublisher {
   /**
    * `conversation.member_added` para cada Pessoa que entrou agora na Conversa. Cada uma recebe
    * `person_ids` só com ela: a aba só precisa saber se ela mesma entrou, e a lista inteira
-   * gravaria o workspace todo no stream de cada Pessoa (spec da F04, "Tempo real").
+   * gravaria o workspace todo no stream de cada Pessoa (spec da F04, "Tempo real"). Os Membros
+   * que já estavam (`previousIds`, só na adição ao Canal) recebem `person_ids` das que entraram.
    */
   async memberAdded(
     conversation: ConversationPayload,
     joinedIds: string[],
+    previousIds: string[] = [],
   ): Promise<void> {
+    const toJoined: Delivery[] = joinedIds.map((personId) => ({
+      personId,
+      event: {
+        type: 'conversation.member_added',
+        conversation,
+        person_ids: [personId],
+      },
+    }));
+    const toPrevious: Delivery[] = previousIds.map((personId) => ({
+      personId,
+      event: {
+        type: 'conversation.member_added',
+        conversation,
+        person_ids: joinedIds,
+      },
+    }));
     await this.publish(
-      joinedIds.map((personId) => ({
-        personId,
-        event: {
-          type: 'conversation.member_added',
-          conversation,
-          person_ids: [personId],
-        },
-      })),
+      [...toJoined, ...toPrevious],
       `conversation.member_added da Conversa ${conversation.id}`,
     );
   }

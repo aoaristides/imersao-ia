@@ -182,6 +182,148 @@ describe('Canais novos em tempo real', () => {
     expect(onlyOf(betoReceived, privateChannel.id)).toEqual([]);
   });
 
+  function addMembers(token: string, channelId: string, personIds: string[]) {
+    return request(listening.app.getHttpServer())
+      .post(`/v1/conversations/${channelId}/members`)
+      .set('Cookie', auth.cookieFor(token))
+      .send({ person_ids: personIds });
+  }
+
+  async function createPrivateChannel(token: string): Promise<string> {
+    const response = await createChannel(token, {
+      kind: 'private_channel',
+    }).expect(201);
+    return (response.body as { conversation: { id: string } }).conversation.id;
+  }
+
+  it('a adição chega aos Membros antigos e novos', async () => {
+    const ana = await loginNewPerson('Ana Souza');
+    const beto = await loginNewPerson('Beto Lima');
+    const caio = await loginNewPerson('Caio Dias');
+    const dora = await loginNewPerson('Dora Reis');
+    const channelId = await createPrivateChannel(ana.token);
+    await addMembers(ana.token, channelId, [caio.person.id]).expect(200);
+    const anaSocket = await realtime.connectAs(ana.token);
+    const caioSocket = await realtime.connectAs(caio.token);
+    const betoSocket = await realtime.connectAs(beto.token);
+    const doraSocket = await realtime.connectAs(dora.token);
+    const anaReceived = realtime.collectConversations(anaSocket);
+    const caioReceived = realtime.collectConversations(caioSocket);
+    const betoReceived = realtime.collectConversations(betoSocket);
+    const doraReceived = realtime.collectConversations(doraSocket);
+
+    const response = await addMembers(ana.token, channelId, [
+      beto.person.id,
+      dora.person.id,
+    ]);
+    // O Canal público seguinte é o sentinela: quando o evento dele chega a Dora, o da adição, se
+    // fosse chegar a quem não é Membro, já teria chegado.
+    const outsiderSentinel = await createChannel(ana.token, {
+      kind: 'public_channel',
+    }).expect(201);
+
+    const sentinelId = (
+      outsiderSentinel.body as { conversation: { id: string } }
+    ).conversation.id;
+    await vi.waitFor(() => {
+      expect(onlyOf(anaReceived, channelId)).toHaveLength(1);
+      expect(onlyOf(caioReceived, channelId)).toHaveLength(1);
+      expect(onlyOf(betoReceived, channelId)).toHaveLength(1);
+      expect(onlyOf(doraReceived, channelId)).toHaveLength(1);
+      expect(onlyOf(doraReceived, sentinelId)).toHaveLength(1);
+    });
+    const added = [beto.person.id, dora.person.id].sort();
+    expect(response.status).toBe(200);
+    expect(onlyOf(anaReceived, channelId)[0].person_ids.slice().sort()).toEqual(
+      added,
+    );
+    expect(
+      onlyOf(caioReceived, channelId)[0].person_ids.slice().sort(),
+    ).toEqual(added);
+    expect(onlyOf(betoReceived, channelId)).toEqual([
+      expect.objectContaining({
+        conversation: expect.objectContaining({
+          id: channelId,
+          kind: 'private_channel',
+          member_count: 4,
+        }),
+        person_ids: [beto.person.id],
+      }),
+    ]);
+    expect(onlyOf(doraReceived, channelId)[0].person_ids).toEqual([
+      dora.person.id,
+    ]);
+  });
+
+  it('a adição não chega a quem não é Membro', async () => {
+    const ana = await loginNewPerson('Ana Souza');
+    const beto = await loginNewPerson('Beto Lima');
+    const eva = await loginNewPerson('Eva Dias');
+    const channelId = await createPrivateChannel(ana.token);
+    const betoSocket = await realtime.connectAs(beto.token);
+    const evaSocket = await realtime.connectAs(eva.token);
+    const betoReceived = realtime.collectConversations(betoSocket);
+    const evaReceived = realtime.collectConversations(evaSocket);
+
+    await addMembers(ana.token, channelId, [beto.person.id]).expect(200);
+    // O Canal público seguinte é o sentinela: quando o evento dele chega a Eva, o da adição, se
+    // fosse chegar a ela, já teria chegado.
+    const sentinel = await createChannel(ana.token, {
+      kind: 'public_channel',
+    }).expect(201);
+
+    const sentinelId = (sentinel.body as { conversation: { id: string } })
+      .conversation.id;
+    await vi.waitFor(() => {
+      expect(onlyOf(betoReceived, channelId)).toHaveLength(1);
+      expect(onlyOf(evaReceived, sentinelId)).toHaveLength(1);
+    });
+    expect(onlyOf(evaReceived, channelId)).toEqual([]);
+  });
+
+  it('a adição sem Pessoa nova não gera evento', async () => {
+    const ana = await loginNewPerson('Ana Souza');
+    const beto = await loginNewPerson('Beto Lima');
+    const channelId = await createPrivateChannel(ana.token);
+    await addMembers(ana.token, channelId, [beto.person.id]).expect(200);
+    const anaSocket = await realtime.connectAs(ana.token);
+    const anaReceived = realtime.collectConversations(anaSocket);
+
+    const repeated = await addMembers(ana.token, channelId, [beto.person.id]);
+    // O Canal público seguinte é o sentinela: quando o evento dele chega, o da repetição, se
+    // existisse, já teria chegado.
+    const sentinel = await createChannel(ana.token, {
+      kind: 'public_channel',
+    }).expect(201);
+
+    const sentinelId = (sentinel.body as { conversation: { id: string } })
+      .conversation.id;
+    await vi.waitFor(() =>
+      expect(onlyOf(anaReceived, sentinelId)).toHaveLength(1),
+    );
+    expect(repeated.body).toEqual({ added_person_ids: [], member_count: 2 });
+    expect(onlyOf(anaReceived, channelId)).toEqual([]);
+  });
+
+  it('a Pessoa adicionada recebe as Mensagens e abre a Conversa', async () => {
+    const ana = await loginNewPerson('Ana Souza');
+    const beto = await loginNewPerson('Beto Lima');
+    const channelId = await createPrivateChannel(ana.token);
+    const betoSocket = await realtime.connectAs(beto.token);
+    const betoMessages = realtime.collectMessages(betoSocket);
+    await addMembers(ana.token, channelId, [beto.person.id]).expect(200);
+    await realtime.openConversationOrFail(betoSocket, channelId);
+
+    const sent = await request(listening.app.getHttpServer())
+      .post(`/v1/conversations/${channelId}/messages`)
+      .set('Cookie', auth.cookieFor(ana.token))
+      .send({ client_id: randomUUID(), body: 'Bem-vindo ao canal' });
+
+    await vi.waitFor(() => expect(betoMessages).toHaveLength(1));
+    expect(sent.status).toBe(201);
+    expect(betoMessages[0].message.body).toBe('Bem-vindo ao canal');
+  });
+
   it('o evento volta na reconexão com cursor, antes do sync', async () => {
     const ana = await loginNewPerson('Ana Souza');
     const beto = await loginNewPerson('Beto Lima');

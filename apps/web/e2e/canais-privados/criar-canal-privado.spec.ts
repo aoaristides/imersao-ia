@@ -18,6 +18,9 @@ test("cria o Canal privado pelo Switch e cai nele", async ({ loggedInPage: page,
   await page.keyboard.press("Tab");
 
   await page.keyboard.press("Enter");
+  // O Canal privado passa pelo passo "Adicionar pessoas": o Esc o fecha sem adicionar ninguém.
+  await expect(page.getByRole("dialog", { name: `Adicionar pessoas ao #${typedName.normalized}` })).toBeVisible();
+  await page.keyboard.press("Escape");
 
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/\/conversas\/[0-9a-f-]{36}$/);

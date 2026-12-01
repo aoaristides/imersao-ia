@@ -3,6 +3,7 @@
 import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { startTransition, useRef, useState } from "react";
+import { AddPeopleStep } from "@/app/components/conversation/add-people-step";
 import { Dialog, DialogTrigger } from "@/app/components/ui/dialog";
 import { CreateChannelDialog } from "@/app/components/workspace-nav/create-channel-dialog";
 import type { Conversation } from "@/app/services/chat-api";
@@ -17,6 +18,8 @@ export function AddChannelAction({ onCreated }: { onCreated: (conversation: Conv
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // O Canal privado recém-criado, enquanto o diálogo está no passo "Adicionar pessoas".
+  const [addingTo, setAddingTo] = useState<Conversation | null>(null);
   // Depois de criar, o foco vai para a caixa de mensagem da Conversa, e não de volta para cá.
   const wasCreatedRef = useRef(false);
 
@@ -26,17 +29,42 @@ export function AddChannelAction({ onCreated }: { onCreated: (conversation: Conv
     }
     if (next) {
       wasCreatedRef.current = false;
+      setIsOpen(true);
+      return;
     }
-    setIsOpen(next);
+    // Fechar o passo "Adicionar pessoas" por Esc, pelo X ou por "Pular" abre o Canal só com quem o criou.
+    if (addingTo) {
+      finish(addingTo);
+      return;
+    }
+    setIsOpen(false);
   }
 
-  function handleCreated(conversation: Conversation) {
+  /** Fecha o diálogo e leva a Pessoa à Conversa criada. */
+  function finish(conversation: Conversation) {
     wasCreatedRef.current = true;
     setIsOpen(false);
-    onCreated(conversation);
+    setAddingTo(null);
     startTransition(() => {
       router.push(`/conversas/${conversation.id}`);
     });
+  }
+
+  function handleCreated(conversation: Conversation) {
+    onCreated(conversation);
+    // O diálogo de criar sai e o passo entra: o foco não volta ao botão nessa troca.
+    wasCreatedRef.current = true;
+    if (conversation.kind === "private_channel") {
+      setAddingTo(conversation);
+      return;
+    }
+    finish(conversation);
+  }
+
+  function keepFocusAfterCreating(event: Event) {
+    if (wasCreatedRef.current) {
+      event.preventDefault();
+    }
   }
 
   return (
@@ -50,16 +78,21 @@ export function AddChannelAction({ onCreated }: { onCreated: (conversation: Conv
           Adicionar canal
         </button>
       </DialogTrigger>
-      {isOpen && (
+      {isOpen && !addingTo && (
         <CreateChannelDialog
           isSubmitting={isSubmitting}
           onSubmittingChange={setIsSubmitting}
           onCreated={handleCreated}
-          onCloseAutoFocus={(event) => {
-            if (wasCreatedRef.current) {
-              event.preventDefault();
-            }
-          }}
+          onCloseAutoFocus={keepFocusAfterCreating}
+        />
+      )}
+      {isOpen && addingTo && (
+        <AddPeopleStep
+          conversation={addingTo}
+          isSubmitting={isSubmitting}
+          onSubmittingChange={setIsSubmitting}
+          onAdded={() => finish(addingTo)}
+          onCloseAutoFocus={keepFocusAfterCreating}
         />
       )}
     </Dialog>

@@ -1,6 +1,7 @@
 import type { MessagePayload } from "chat-events";
 import { cache } from "react";
 import { env } from "@/app/config/env";
+import { initials } from "@/app/utils/initials";
 import { messageFromPayload } from "@/app/utils/message-event";
 
 /** Tempo limite de cada chamada à API do chat. */
@@ -227,6 +228,75 @@ export async function createChannel(
   }
   if (response?.status === 400) {
     return { status: "invalid" };
+  }
+  return response?.status === 401 ? { status: "unauthenticated" } : { status: "failure" };
+}
+
+/** Uma Pessoa na busca: o nome e as iniciais, calculadas no servidor como as do autor da Mensagem. */
+export type PersonOption = { id: string; name: string; initials: string };
+
+export type SearchPeopleResult =
+  | { status: "ok"; people: PersonOption[] }
+  | { status: "unauthenticated" }
+  | { status: "not_found" }
+  | { status: "failure" };
+
+/**
+ * Busca Pessoas pelo nome que ainda não são Membros da Conversa `notMemberOf`: `GET /v1/people`.
+ * Quem busca precisa ser Membro dela, senão a API responde 404.
+ */
+export async function searchPeople(
+  sessionToken: string,
+  options: { q: string; notMemberOf: string },
+): Promise<SearchPeopleResult> {
+  const query = new URLSearchParams({ q: options.q, not_member_of: options.notMemberOf });
+  const response = await request(`/v1/people?${query.toString()}`, { headers: authHeaders(sessionToken) });
+
+  if (response?.status === 200) {
+    const body = (await response.json()) as { people: { id: string; name: string }[] };
+    return {
+      status: "ok",
+      people: body.people.map((person) => ({ id: person.id, name: person.name, initials: initials(person.name) })),
+    };
+  }
+  if (response?.status === 404) {
+    return { status: "not_found" };
+  }
+  return response?.status === 401 ? { status: "unauthenticated" } : { status: "failure" };
+}
+
+export type AddMembersResult =
+  | { status: "ok"; addedPersonIds: string[]; memberCount: number }
+  | { status: "invalid" }
+  | { status: "not_editable" }
+  | { status: "not_found" }
+  | { status: "unauthenticated" }
+  | { status: "failure" };
+
+/** Adiciona Pessoas ao Canal privado: `POST /v1/conversations/:id/members`. */
+export async function addMembers(
+  sessionToken: string,
+  conversationId: string,
+  personIds: string[],
+): Promise<AddMembersResult> {
+  const response = await request(`/v1/conversations/${encodeURIComponent(conversationId)}/members`, {
+    method: "POST",
+    headers: { ...authHeaders(sessionToken), "Content-Type": "application/json" },
+    body: JSON.stringify({ person_ids: personIds }),
+  });
+
+  if (response?.status === 200) {
+    const body = (await response.json()) as { added_person_ids: string[]; member_count: number };
+    return { status: "ok", addedPersonIds: body.added_person_ids, memberCount: body.member_count };
+  }
+  if (response?.status === 400) {
+    return { status: "invalid" };
+  }
+  if (response?.status === 404) {
+    return { status: "not_found" };
+  }
+  if (response?.status === 409) {
+    return { status: "not_editable" };
   }
   return response?.status === 401 ? { status: "unauthenticated" } : { status: "failure" };
 }

@@ -15,6 +15,8 @@ import { ConversationMember } from './conversation-member.entity.js';
 import { ConversationNotFoundError } from './conversation-not-found.error.js';
 import { Conversation } from './conversation.entity.js';
 import { InvalidChannelError } from './invalid-channel.error.js';
+import { MembersNotEditableError } from './members-not-editable.error.js';
+import { UnknownPeopleError } from './unknown-people.error.js';
 import { compareConversationNames } from './name-order.js';
 import { takePublicMembershipLock } from './public-membership-lock.js';
 
@@ -45,6 +47,13 @@ export interface CreateChannelInput {
 /** Um Canal criado e quantas Pessoas entraram nele. */
 export interface CreatedChannel {
   conversation: Conversation;
+  memberCount: number;
+}
+
+/** O resultado de adicionar Pessoas ao Canal: quem entrou agora e quantos Membros o Canal tem. */
+export interface AddedMembers {
+  conversation: Conversation;
+  addedPersonIds: string[];
   memberCount: number;
 }
 
@@ -328,13 +337,49 @@ export class ConversationsService {
     }));
   }
 
-  /** Insere as participações em lotes, tolerando as que já existem. */
+  /**
+   * Adiciona Pessoas ao Canal privado de que `actorId` é Membro (spec da F04, "Conversas"): confere
+   * a participação (`conversation_not_found`), depois o tipo (`members_not_editable`) e por fim
+   * que todo id é de uma Pessoa (`validation_failed`, sem gravar nada). A gravação tolera quem já
+   * é Membro, e só as Pessoas adicionadas agora voltam em `addedPersonIds`.
+   */
+  @Transactional()
+  async addMembers(
+    actorId: string,
+    conversationId: string,
+    personIds: string[],
+  ): Promise<AddedMembers> {
+    const conversation = await this.getForMember(conversationId, actorId);
+    if (conversation.kind !== 'private_channel') {
+      throw new MembersNotEditableError();
+    }
+    const ids = [...new Set(personIds.map((id) => id.toLowerCase()))];
+    const found = await this.people.findByIds(ids);
+    if (found.length !== ids.length) {
+      throw new UnknownPeopleError();
+    }
+    const addedPersonIds = await this.insertMembers(
+      ids.map((personId) => ({ conversationId, personId })),
+    );
+    const counts = await this.countMembers([conversationId]);
+    return {
+      conversation,
+      addedPersonIds,
+      memberCount: counts.get(conversationId) ?? 0,
+    };
+  }
+
+  /**
+   * Insere as participações em lotes, tolerando as que já existem, e devolve só as Pessoas cuja
+   * participação foi gravada agora.
+   */
   private async insertMembers(
     members: { conversationId: string; personId: string }[],
-  ): Promise<void> {
+  ): Promise<string[]> {
     const repository = this.txHost.tx.getRepository(ConversationMember);
+    const inserted: string[] = [];
     for (let start = 0; start < members.length; start += MEMBERS_PER_INSERT) {
-      await repository
+      const result = await repository
         .createQueryBuilder()
         .insert()
         .values(
@@ -343,7 +388,12 @@ export class ConversationsService {
             .map((member) => ({ id: randomUUIDv7(), ...member })),
         )
         .orIgnore()
+        .returning('person_id')
         .execute();
+      for (const row of result.raw as { person_id: string }[]) {
+        inserted.push(row.person_id);
+      }
     }
+    return inserted;
   }
 }
