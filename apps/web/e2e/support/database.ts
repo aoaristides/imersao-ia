@@ -99,6 +99,29 @@ export function createChannelWithoutMember(): Promise<ChannelRow> {
   return insertChannel({ memberIds: [], nameSuffix: "alheio" });
 }
 
+/** Quantos Canais existem com esse nome exato. */
+export function countChannelsNamed(name: string): Promise<number> {
+  return withChatDatabase(async (client) => {
+    const result = await client.query<{ total: string }>(
+      "SELECT count(*) AS total FROM conversations WHERE name = $1",
+      [name],
+    );
+    return Number(result.rows[0].total);
+  });
+}
+
+/**
+ * Apaga os Canais criados pela Pessoa de teste pela tela (`created_by` é o id dela; as Mensagens e
+ * as participações saem junto, por `ON DELETE CASCADE`). Criar um Canal público pela tela inclui
+ * todas as Pessoas do banco, e este é o único jeito de elas saírem dele: nunca apaga em massa, só
+ * o que a Pessoa de teste criou.
+ */
+export function deleteChannelsCreatedBy(personId: string): Promise<void> {
+  return withChatDatabase(async (client) => {
+    await client.query("DELETE FROM conversations WHERE created_by = $1", [personId]);
+  });
+}
+
 /** Inclui a Pessoa como Membro de um Canal já criado, direto no banco. */
 export function addMember(conversationId: string, personId: string): Promise<void> {
   return withChatDatabase(async (client) => {

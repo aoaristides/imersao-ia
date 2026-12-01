@@ -83,7 +83,32 @@ export async function logout(sessionToken: string): Promise<boolean> {
   return response?.status === 204;
 }
 
-export type Conversation = { id: string; kind: string; name: string | null; topic: string | null };
+export type Conversation = {
+  id: string;
+  kind: string;
+  name: string | null;
+  topic: string | null;
+  memberCount: number;
+};
+
+/** A Conversa como a API a mostra (`snake_case`). */
+type ApiConversation = {
+  id: string;
+  kind: string;
+  name: string | null;
+  topic: string | null;
+  member_count: number;
+};
+
+function toConversation(conversation: ApiConversation): Conversation {
+  return {
+    id: conversation.id,
+    kind: conversation.kind,
+    name: conversation.name,
+    topic: conversation.topic,
+    memberCount: conversation.member_count,
+  };
+}
 
 export type MessageAuthor = { id: string; name: string; initials: string };
 
@@ -139,8 +164,8 @@ export async function listConversations(sessionToken: string): Promise<ListConve
   const response = await request("/v1/conversations", { headers: authHeaders(sessionToken) });
 
   if (response?.status === 200) {
-    const body = (await response.json()) as { conversations: Conversation[] };
-    return { status: "ok", conversations: body.conversations };
+    const body = (await response.json()) as { conversations: ApiConversation[] };
+    return { status: "ok", conversations: body.conversations.map(toConversation) };
   }
   return response?.status === 401 ? { status: "unauthenticated" } : { status: "failure" };
 }
@@ -155,11 +180,50 @@ export async function getConversation(
   });
 
   if (response?.status === 200) {
-    const body = (await response.json()) as { conversation: Conversation };
-    return { status: "ok", conversation: body.conversation };
+    const body = (await response.json()) as { conversation: ApiConversation };
+    return { status: "ok", conversation: toConversation(body.conversation) };
   }
   if (response?.status === 404) {
     return { status: "not_found" };
+  }
+  return response?.status === 401 ? { status: "unauthenticated" } : { status: "failure" };
+}
+
+export type CreateChannelResult =
+  | { status: "ok"; conversation: Conversation }
+  | { status: "name_taken" }
+  | { status: "invalid" }
+  | { status: "unauthenticated" }
+  | { status: "failure" };
+
+/**
+ * Cria um Canal público: `POST /v1/conversations`. O `client_id` vem do cliente: o reenvio dele
+ * devolve o Canal já criado, e não outro.
+ */
+export async function createChannel(
+  sessionToken: string,
+  input: { name: string; topic: string; clientId: string },
+): Promise<CreateChannelResult> {
+  const response = await request("/v1/conversations", {
+    method: "POST",
+    headers: { ...authHeaders(sessionToken), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      kind: "public_channel",
+      name: input.name,
+      topic: input.topic,
+      client_id: input.clientId,
+    }),
+  });
+
+  if (response?.status === 201) {
+    const body = (await response.json()) as { conversation: ApiConversation };
+    return { status: "ok", conversation: toConversation(body.conversation) };
+  }
+  if (response?.status === 409) {
+    return { status: "name_taken" };
+  }
+  if (response?.status === 400) {
+    return { status: "invalid" };
   }
   return response?.status === 401 ? { status: "unauthenticated" } : { status: "failure" };
 }
