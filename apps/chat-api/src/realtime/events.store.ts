@@ -87,8 +87,13 @@ function entryEvent(entry: unknown): StoredEvent {
  */
 @Injectable()
 export class EventsStore {
-  /** Pessoas que perderam um evento porque o Redis falhou: a próxima conexão delas recarrega. */
-  private readonly peopleWhoLostEvents = new Set<string>();
+  /**
+   * Quando (ms) cada Pessoa perdeu um evento porque o Redis falhou. Fica na memória do processo:
+   * um reinício da API a perde. Vale por conexão, e não é apagada ao ler: toda aba com cursor
+   * anterior à perda recebe `reset`. Expira depois da retenção, quando um cursor mais velho que ela
+   * já não vale de qualquer forma.
+   */
+  private readonly lostAt = new Map<string, number>();
 
   constructor(@Inject(REDIS_CLIENT) private readonly redis: RedisConnection) {}
 
@@ -134,7 +139,7 @@ export class EventsStore {
     const epoch = await this.epoch();
     const { lastId, firstId, length, added } = await this.streamState(personId);
     const current = `${epoch}:${lastId}`;
-    if (cursor.epoch !== epoch) {
+    if (cursor.epoch !== epoch || this.lostAfter(personId, cursor.id)) {
       return { lost: true, events: [], cursor: current };
     }
     const hasNewer = compareIds(lastId, cursor.id) > 0;
@@ -164,16 +169,31 @@ export class EventsStore {
     return { lost: false, events, cursor: current };
   }
 
-  /** Marca as Pessoas que perderam o evento: a próxima reconexão de cada uma responde `reset`. */
+  /**
+   * Marca as Pessoas que perderam o evento agora: toda reconexão delas com cursor anterior a este
+   * instante responde `reset`, de qualquer aba.
+   */
   markLost(personIds: string[]): void {
+    const now = Date.now();
+    this.expireLostMarks(now);
     for (const personId of personIds) {
-      this.peopleWhoLostEvents.add(personId);
+      this.lostAt.set(personId, now);
     }
   }
 
-  /** Verdadeiro (uma vez) se a Pessoa perdeu um evento desde a última conexão que a conferiu. */
-  takeLost(personId: string): boolean {
-    return this.peopleWhoLostEvents.delete(personId);
+  /** Verdadeiro se a Pessoa perdeu um evento depois de o cursor (id de stream) ser gerado. */
+  private lostAfter(personId: string, cursorId: string): boolean {
+    this.expireLostMarks(Date.now());
+    const at = this.lostAt.get(personId);
+    return at !== undefined && Number(cursorId.split('-')[0]) < at;
+  }
+
+  private expireLostMarks(now: number): void {
+    for (const [personId, at] of this.lostAt) {
+      if (now - at > EVENTS_RETENTION_MS) {
+        this.lostAt.delete(personId);
+      }
+    }
   }
 
   /**
@@ -205,20 +225,27 @@ export class EventsStore {
       lastId: String(info['last-generated-id']),
       firstId: first ? entryId(first) : null,
       length: Number(info['length']),
-      added: Number(info['entries-added']),
+      // Sem `entries-added` (Redis anterior ao 7) o corte não é detectável: conta como perdido.
+      added:
+        info['entries-added'] === undefined
+          ? Number.POSITIVE_INFINITY
+          : Number(info['entries-added']),
     };
   }
 
-  /** A época: criada com `SET NX` quando falta, lida a cada uso para pegar a perda dos dados. */
+  /**
+   * A época, lida a cada uso para pegar a perda dos dados. `SET NX GET` (Redis 7 ou mais novo) é
+   * atômico: devolve a época que já existia, ou nulo quando acabou de gravar a nova.
+   */
   private async epoch(): Promise<string> {
-    const [, epoch] = await this.redis.commands([
-      ['SET', EPOCH_KEY, randomUUID(), 'NX'],
-      ['GET', EPOCH_KEY],
+    const fresh = randomUUID();
+    const existing = await this.redis.command([
+      'SET',
+      EPOCH_KEY,
+      fresh,
+      'NX',
+      'GET',
     ]);
-    if (typeof epoch !== 'string' || epoch === '') {
-      // Os dois comandos não são atômicos: a época apagada entre eles conta como falha do Redis.
-      throw new Error('A época dos eventos sumiu do Redis durante a leitura.');
-    }
-    return epoch;
+    return typeof existing === 'string' ? existing : fresh;
   }
 }

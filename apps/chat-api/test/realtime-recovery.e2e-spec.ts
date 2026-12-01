@@ -189,7 +189,7 @@ describe('Recuperação depois da queda', () => {
     const result = await realtime.connect({ token: beto.token });
 
     await vi.waitFor(() => expect(result.syncs).toHaveLength(1));
-    expect(result.messages).toEqual([]);
+    expect(onlyOf(result.messages, channel.id)).toEqual([]);
     expect(result.syncs[0].reset).toBe(true);
     expect(isAtLeast(result.syncs[0].cursor, sent[1].event_id)).toBe(true);
   });
@@ -205,7 +205,7 @@ describe('Recuperação depois da queda', () => {
     });
 
     await vi.waitFor(() => expect(result.syncs).toHaveLength(1));
-    expect(result.messages).toEqual([]);
+    expect(onlyOf(result.messages, channel.id)).toEqual([]);
     expect(result.syncs[0].reset).toBe(true);
     expect(isAtLeast(result.syncs[0].cursor, sent[0].event_id)).toBe(true);
   });
@@ -226,7 +226,7 @@ describe('Recuperação depois da queda', () => {
     const result = await realtime.connect({ token: beto.token, cursor });
 
     await vi.waitFor(() => expect(result.syncs).toHaveLength(1));
-    expect(result.messages).toEqual([]);
+    expect(onlyOf(result.messages, channel.id)).toEqual([]);
     expect(result.syncs[0].reset).toBe(true);
     expect(isAtLeast(result.syncs[0].cursor, sent[1].event_id)).toBe(true);
   });

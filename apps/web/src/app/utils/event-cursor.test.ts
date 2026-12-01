@@ -88,6 +88,19 @@ describe("createEventSequencer", () => {
     expect(sequencer.cursor()).toBe(at("2-0"));
   });
 
+  it("depois do sync, descarta o evento com id menor ou igual ao cursor", () => {
+    const { applied, sequencer } = setup();
+    sequencer.receive({ event_id: at("5-0"), name: "reenviado" });
+    sequencer.sync({ cursor: at("4-0"), reset: false });
+
+    sequencer.receive({ event_id: at("5-0"), name: "o mesmo, ao vivo" });
+    sequencer.receive({ event_id: at("3-0"), name: "antigo" });
+    sequencer.receive({ event_id: at("6-0"), name: "novo" });
+
+    expect(applied).toEqual(["reenviado", "novo"]);
+    expect(sequencer.cursor()).toBe(at("6-0"));
+  });
+
   it("o evento sem id é aplicado e não mexe no cursor", () => {
     const { applied, sequencer } = setup();
     sequencer.sync({ cursor: at("1-0"), reset: true });

@@ -33,7 +33,8 @@ class DeadlineError extends Error {
   }
 }
 
-function withDeadline<T>(operation: Promise<T>): Promise<T> {
+/** Falha com `DeadlineError` se a operação não terminar em `COMMAND_DEADLINE_MS`. */
+export function withDeadline<T>(operation: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => reject(new DeadlineError()), COMMAND_DEADLINE_MS);

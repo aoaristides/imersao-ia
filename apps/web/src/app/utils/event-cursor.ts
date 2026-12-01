@@ -89,6 +89,14 @@ export function createEventSequencer<E extends CursorEvent>(apply: (event: E) =>
     cursor: () => cursor,
     receive(event) {
       if (isSynced) {
+        // O mesmo evento pode chegar no reenvio e ao vivo (a publicação não espera o reenvio): o
+        // que já está no cursor foi aplicado.
+        if (event.event_id !== undefined && cursor !== null) {
+          const order = compareCursors(event.event_id, cursor);
+          if (order !== null && order <= 0) {
+            return;
+          }
+        }
         applyAndAdvance(event);
       } else {
         pending.push(event);

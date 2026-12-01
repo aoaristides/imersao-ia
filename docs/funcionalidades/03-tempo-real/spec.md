@@ -110,9 +110,10 @@ O Redis entra na F03, com o primeiro uso dele ([ADR 0007](../../adr/0007-redis-g
   o id do evento daquela Pessoa.
 - **Redis fora ou travado:** a Mensagem já está gravada, então o envio responde sucesso; cada operação
   no Redis tem um prazo de 2 s, e a publicação não prende a resposta do envio. A publicação que não
-  grava emite sem id de evento, registra `error` no log e marca, na memória do processo, as Pessoas
-  que perderam o evento: a reconexão seguinte de cada uma responde `reset`. A reconexão sem Redis
-  também responde `reset`.
+  grava emite sem id de evento, registra `error` no log e marca, na memória do processo, o instante
+  em que cada Pessoa perdeu o evento: toda reconexão dela, de qualquer aba, com cursor anterior a
+  esse instante responde `reset`. A marca expira depois da `retenção dos eventos de reconexão`, e um
+  reinício da API a perde. A reconexão sem Redis também responde `reset`.
 - **Perda aceita:** se o processo cai entre o commit e a publicação, o evento não existe. Quem estava
   conectado vê a Mensagem só ao abrir a Conversa de novo.
 

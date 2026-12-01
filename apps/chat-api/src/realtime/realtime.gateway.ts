@@ -142,13 +142,12 @@ export class RealtimeGateway
 
   /**
    * Reenvia os eventos depois do cursor que a aba mandou no `auth`, em ordem, e emite o `sync`.
-   * `reset` é verdadeiro sem cursor (primeira conexão da aba), com o cursor perdido ou quando a
-   * Pessoa perdeu um evento por falha do Redis. Com o Redis fora, o `sync` leva cursor nulo e
+   * `reset` é verdadeiro sem cursor (primeira conexão da aba), com o cursor perdido ou com um
+   * cursor anterior a um evento que a Pessoa perdeu por falha do Redis (de qualquer aba). Com o Redis fora, o `sync` leva cursor nulo e
    * `reset` verdadeiro.
    */
   private async recover(client: RealtimeSocket): Promise<void> {
     const personId = client.data.person.id;
-    const lostWhileRedisFailed = this.events.takeLost(personId);
     const cursor = parseCursor(
       (client.handshake.auth as { cursor?: unknown } | undefined)?.cursor,
     );
@@ -159,7 +158,7 @@ export class RealtimeGateway
         return;
       }
       const read = await this.events.readSince(personId, cursor);
-      const reset = read.lost || lostWhileRedisFailed;
+      const reset = read.lost;
       if (!reset) {
         for (const { eventId, event } of read.events) {
           client.emit('message.created', {
