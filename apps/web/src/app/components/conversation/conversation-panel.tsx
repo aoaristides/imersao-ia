@@ -48,6 +48,7 @@ export function ConversationPanel({
   return (
     <>
       <MessageHistory
+        authorId={author.id}
         channelName={channelName}
         topic={topic}
         messages={messages}
