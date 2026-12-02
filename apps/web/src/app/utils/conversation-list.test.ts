@@ -47,6 +47,21 @@ describe("applyConversationAdded", () => {
     ]);
   });
 
+  it("mantém o maior memberCount quando o evento mais antigo chega depois do mais novo", () => {
+    const list = [channel("alfa"), channel("beta", { memberCount: 6 })];
+
+    const result = applyConversationAdded(
+      list,
+      added(channel("beta", { memberCount: 4 }), ["outra-pessoa"]),
+      PERSON_ID,
+    );
+
+    expect(result.map((item) => [item.name, item.memberCount])).toEqual([
+      ["alfa", 3],
+      ["beta", 6],
+    ]);
+  });
+
   it("sem a Pessoa da aba, só muda o memberCount da Conversa que está na lista", () => {
     const list = [channel("alfa"), channel("beta", { memberCount: 3 })];
 

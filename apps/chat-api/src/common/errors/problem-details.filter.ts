@@ -28,6 +28,7 @@ const DETAIL_BY_CODE: Record<ErrorCode, string> = {
   email_already_registered: 'Já existe uma Pessoa com esse e-mail.',
   conversation_not_found: 'A Conversa não foi encontrada.',
   channel_name_taken: 'Já existe um canal com esse nome.',
+  members_not_editable: 'Só é possível adicionar Pessoas a um Canal privado.',
   not_found: 'O recurso não foi encontrado.',
   payload_too_large: 'O corpo da requisição é grande demais.',
   request_rejected: 'A requisição foi recusada.',

@@ -37,6 +37,8 @@ export function replayConversationsAdded(
  * Conversas no cliente"). Com a Pessoa da aba em `personIds`, a Conversa entra na ordem alfabética
  * da API (um id que já está na lista não se repete, e só atualiza o `memberCount`); sem ela, só o
  * `memberCount` de uma Conversa que está na lista muda, e uma Conversa fora da lista não entra.
+ * O `memberCount` nunca diminui: com adições simultâneas, o evento mais antigo pode chegar depois
+ * do mais novo, e Membros não saem nesta funcionalidade, então vale o maior entre a lista e o evento.
  */
 export function applyConversationAdded(
   list: Conversation[],
@@ -46,7 +48,9 @@ export function applyConversationAdded(
   const isInList = list.some((item) => item.id === conversation.id);
   if (isInList) {
     return list.map((item) =>
-      item.id === conversation.id ? { ...item, memberCount: conversation.memberCount } : item,
+      item.id === conversation.id
+        ? { ...item, memberCount: Math.max(item.memberCount, conversation.memberCount) }
+        : item,
     );
   }
   if (!personIds.includes(personId)) {

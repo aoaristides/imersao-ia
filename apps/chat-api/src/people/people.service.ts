@@ -55,7 +55,39 @@ export class PeopleService {
     return people.map((person) => person.id);
   }
 
+  /**
+   * Busca Pessoas pelo nome, sem diferenciar maiúsculas, minúsculas nem acentos, e deixa de fora
+   * as de `excludeIds`. Os `%`, `_` e `\` do texto valem como literais. Devolve até `limit`, as
+   * primeiras na ordem pt-BR do ICU (`pt-BR-x-icu`), a mesma do `Intl.Collator('pt-BR')`, que não
+   * ignora espaço nem pontuação como a collation `en_US` da libc; `q` vazio devolve as primeiras
+   * de todas. Só `id` e `name`.
+   */
+  async search(
+    q: string,
+    excludeIds: string[],
+    limit: number,
+  ): Promise<Pick<Person, 'id' | 'name'>[]> {
+    const query = this.people
+      .createQueryBuilder('person')
+      .select(['person.id', 'person.name'])
+      .where('person.id <> ALL(CAST(:excludeIds AS uuid[]))', { excludeIds });
+    const text = q.normalize('NFC').trim();
+    if (text !== '') {
+      query.andWhere(
+        "unaccent(lower(person.name)) LIKE '%' || unaccent(lower(:pattern)) || '%' ESCAPE '\\'",
+        { pattern: text.replace(/[\\%_]/g, '\\$&') },
+      );
+    }
+    return query
+      .orderBy('person.name COLLATE "pt-BR-x-icu"', 'ASC')
+      .addOrderBy('person.id', 'ASC')
+      .limit(limit)
+      .getMany();
+  }
+
   findByIds(ids: string[]): Promise<Person[]> {
-    return ids.length === 0 ? Promise.resolve([]) : this.people.findBy({ id: In(ids) });
+    return ids.length === 0
+      ? Promise.resolve([])
+      : this.people.findBy({ id: In(ids) });
   }
 }
