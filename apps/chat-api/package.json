@@ -18,6 +18,7 @@
     "test": "vitest run --passWithNoTests",
     "test:int": "vitest run --passWithNoTests --config ./vitest.config.int.ts",
     "measure:latency": "vitest run --config ./vitest.config.measure.ts test/measure/message-latency.ts",
+    "measure:channels": "vitest run --config ./vitest.config.measure.ts test/measure/channel-latency.ts",
     "measure:typing": "vitest run --config ./vitest.config.measure.ts test/measure/typing-latency.ts",
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",

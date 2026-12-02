@@ -1,6 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import type {
   ClientToServerEvents,
+  ConversationMemberAddedEvent,
   ConversationOpenAck,
   MessageCreatedEvent,
   ServerToClientEvents,
@@ -42,8 +43,17 @@ export interface ConnectResult {
   syncs: SyncEvent[];
   /** Os `message.created` recebidos desde antes da conexão (o reenvio da reconexão chega nela). */
   messages: MessageCreatedEvent[];
-  /** A ordem de chegada dos `message.created` e `sync`, desde antes da conexão. */
-  order: ('message.created' | 'sync')[];
+  /** Os `conversation.member_added` recebidos desde antes da conexão. */
+  conversations: ConversationMemberAddedEvent[];
+  /**
+   * A ordem de chegada dos eventos guardados e do `sync`, desde antes da conexão. Cada evento
+   * guardado leva o id da Conversa dele, para o teste olhar só os do próprio Canal (os de outros
+   * arquivos de teste chegam ao vivo, a qualquer hora).
+   */
+  order: {
+    name: 'message.created' | 'conversation.member_added' | 'sync';
+    conversationId?: string;
+  }[];
   /** O `connect_error` quando a conexão foi recusada. */
   error?: Error;
   /** Os `session.ended` e `disconnect` recebidos, guardados desde antes da conexão, em ordem. */
@@ -86,14 +96,25 @@ export function realtimeRoutes(listening: ListeningTestApp) {
       sockets.push(socket);
       const syncs: SyncEvent[] = [];
       const messages: MessageCreatedEvent[] = [];
-      const order: ('message.created' | 'sync')[] = [];
+      const conversations: ConversationMemberAddedEvent[] = [];
+      const order: ConnectResult['order'] = [];
       socket.on('sync', (event) => {
         syncs.push(event);
-        order.push('sync');
+        order.push({ name: 'sync' });
       });
       socket.on('message.created', (event) => {
         messages.push(event);
-        order.push('message.created');
+        order.push({
+          name: 'message.created',
+          conversationId: event.message.conversation_id,
+        });
+      });
+      socket.on('conversation.member_added', (event) => {
+        conversations.push(event);
+        order.push({
+          name: 'conversation.member_added',
+          conversationId: event.conversation.id,
+        });
       });
       const lifecycle = this.collectLifecycle(socket);
 
@@ -104,6 +125,7 @@ export function realtimeRoutes(listening: ListeningTestApp) {
             connected: true,
             syncs,
             messages,
+            conversations,
             order,
             lifecycle,
           }),
@@ -114,6 +136,7 @@ export function realtimeRoutes(listening: ListeningTestApp) {
             connected: false,
             syncs,
             messages,
+            conversations,
             order,
             error,
             lifecycle,
@@ -155,6 +178,15 @@ export function realtimeRoutes(listening: ListeningTestApp) {
     collectMessages(socket: TestClientSocket): MessageCreatedEvent[] {
       const received: MessageCreatedEvent[] = [];
       socket.on('message.created', (event) => received.push(event));
+      return received;
+    },
+
+    /** Guarda os `conversation.member_added` que o socket receber daqui em diante. */
+    collectConversations(
+      socket: TestClientSocket,
+    ): ConversationMemberAddedEvent[] {
+      const received: ConversationMemberAddedEvent[] = [];
+      socket.on('conversation.member_added', (event) => received.push(event));
       return received;
     },
 
