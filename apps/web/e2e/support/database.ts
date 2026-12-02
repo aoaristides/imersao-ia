@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
-import { TEST_PASSWORD_HASH } from "./test-person";
+import { TEST_PASSWORD, TEST_PASSWORD_HASH } from "./test-person";
 import { uuidV7At } from "./uuid-v7";
 
 /** Abre uma conexão com o banco `chat`, roda a função e fecha. */
@@ -46,6 +46,8 @@ export function insertChannel(options: {
   memberIds: string[];
   nameSuffix?: string;
   topic?: string;
+  /** O tipo do Canal; o padrão é o público. */
+  kind?: "public_channel" | "private_channel";
 }): Promise<ChannelRow> {
   const channel: ChannelRow = {
     id: randomUUID(),
@@ -54,8 +56,8 @@ export function insertChannel(options: {
   };
   return withChatDatabase(async (client) => {
     await client.query(
-      "INSERT INTO conversations (id, kind, name, topic) VALUES ($1, 'public_channel', $2, $3)",
-      [channel.id, channel.name, channel.topic],
+      "INSERT INTO conversations (id, kind, name, topic) VALUES ($1, $2, $3, $4)",
+      [channel.id, options.kind ?? "public_channel", channel.name, channel.topic],
     );
     for (const personId of options.memberIds) {
       await client.query(
@@ -83,12 +85,14 @@ export function insertMessages(conversationId: string, messages: SeedMessage[]):
 }
 
 /** Cria uma Pessoa de teste (autora de Mensagens de outro nome), direto no banco. */
-export function insertPerson(name: string): Promise<{ id: string; name: string }> {
-  const person = { id: randomUUID(), name };
+export function insertPerson(
+  name: string,
+): Promise<{ id: string; name: string; email: string; password: string }> {
+  const person = { id: randomUUID(), name, email: `e2e-${randomUUID()}@teste.local`, password: TEST_PASSWORD };
   return withChatDatabase(async (client) => {
     await client.query(
       "INSERT INTO people (id, email, name, password_hash) VALUES ($1, $2, $3, $4)",
-      [person.id, `e2e-${randomUUID()}@teste.local`, name, TEST_PASSWORD_HASH],
+      [person.id, person.email, name, TEST_PASSWORD_HASH],
     );
     return person;
   });
@@ -110,6 +114,19 @@ export function countChannelsNamed(name: string): Promise<number> {
   });
 }
 
+/** Os ids de quem é Membro do Canal de nome exato. */
+export function memberIdsOfChannelNamed(name: string): Promise<string[]> {
+  return withChatDatabase(async (client) => {
+    const result = await client.query<{ person_id: string }>(
+      `SELECT m.person_id FROM conversation_members m
+         JOIN conversations c ON c.id = m.conversation_id
+        WHERE c.name = $1`,
+      [name],
+    );
+    return result.rows.map((row) => row.person_id);
+  });
+}
+
 /**
  * Apaga os Canais criados pela Pessoa de teste pela tela (`created_by` é o id dela; as Mensagens e
  * as participações saem junto, por `ON DELETE CASCADE`). Criar um Canal público pela tela inclui
@@ -124,7 +141,7 @@ export function deleteChannelsCreatedBy(personId: string): Promise<void> {
 
 /**
  * Apaga os Canais que os testes deixaram: os criados por uma Pessoa de teste (`e2e-%@teste.local`)
- * e os Canais públicos `e2e-` sem criador, que ficam assim quando a Pessoa de teste que os criou
+ * e os Canais `e2e-` (públicos ou privados) sem criador, que ficam assim quando a Pessoa de teste que os criou
  * é apagada (`ON DELETE SET NULL`). Nenhum outro DELETE: os Canais das Pessoas reais não casam.
  */
 export function deleteLeftoverTestChannels(): Promise<void> {
@@ -132,7 +149,7 @@ export function deleteLeftoverTestChannels(): Promise<void> {
     await client.query(
       `DELETE FROM conversations
         WHERE created_by IN (SELECT id FROM people WHERE email LIKE 'e2e-%@teste.local')
-           OR (kind = 'public_channel' AND created_by IS NULL AND name LIKE 'e2e-%')`,
+           OR (kind IN ('public_channel', 'private_channel') AND created_by IS NULL AND name LIKE 'e2e-%')`,
     );
   });
 }

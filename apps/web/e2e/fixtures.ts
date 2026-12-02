@@ -28,7 +28,7 @@ type Fixtures = {
   /** Grava Mensagens num Canal, direto no banco, nos instantes pedidos. */
   seedMessages: (channelId: string, messages: SeedMessage[]) => Promise<void>;
   /** Cria outra Pessoa de teste, que não entra em nenhum Canal. */
-  createOtherPerson: (name: string) => Promise<{ id: string; name: string }>;
+  createOtherPerson: (name: string) => Promise<TestPerson>;
   /** Uma segunda Pessoa de teste, Membro do mesmo `publicChannel` da `person`. */
   secondPerson: TestPerson;
   /** Abre um contexto novo do navegador (cookies próprios), entra com a Pessoa e devolve a página. */

@@ -6,7 +6,7 @@ import { NewMessagesPill } from "@/app/components/conversation/new-messages-pill
 import { MessageItem } from "@/app/components/message/message-item";
 import { Spinner } from "@/app/components/ui/spinner";
 import type { PendingMessage } from "@/app/hooks/use-pending-messages";
-import type { Message } from "@/app/services/chat-api";
+import type { ConversationKind, Message } from "@/app/services/chat-api";
 import { dayKey, dayLabel } from "@/app/utils/day-label";
 import { isCompact } from "@/app/utils/message-grouping";
 
@@ -19,6 +19,7 @@ const END_DISTANCE_PX = 100;
 type MessageHistoryProps = {
   /** A Pessoa da Sessão: a Mensagem dela sempre rola a lista até o fim. */
   authorId: string;
+  channelKind: ConversationKind;
   channelName: string;
   topic: string | null;
   /** As Mensagens gravadas, em ordem cronológica. */
@@ -47,6 +48,7 @@ type MessageHistoryProps = {
  */
 export function MessageHistory({
   authorId,
+  channelKind,
   channelName,
   topic,
   messages,
@@ -229,7 +231,7 @@ export function MessageHistory({
               </button>
             </div>
           ) : (
-            <ConversationIntro channelName={channelName} topic={topic} />
+            <ConversationIntro channelKind={channelKind} channelName={channelName} topic={topic} />
           )}
           <ol aria-label={`Mensagens de #${channelName}`}>
             {entries.map((message, index) => {

@@ -26,9 +26,17 @@ export interface ConversationWithCount {
   memberCount: number;
 }
 
+/** Os tipos de Canal que a Pessoa cria pelo produto. */
+export type ChannelKind = 'public_channel' | 'private_channel';
+
+/** De onde vem o Canal: o privado sempre tem quem o criou; o público, só quando vem do produto. */
+type NewChannelOrigin =
+  | { kind: 'public_channel'; createdBy?: string; clientId?: string }
+  | { kind: 'private_channel'; createdBy: string; clientId?: string };
+
 /** O que a Pessoa informa para criar um Canal pelo produto. */
 export interface CreateChannelInput {
-  kind: 'public_channel';
+  kind: ChannelKind;
   name: string;
   topic?: string;
   clientId: string;
@@ -159,15 +167,16 @@ export class ConversationsService {
     rawTopic = '',
   ): Promise<CreatedChannel> {
     await takePublicMembershipLock(this.txHost.tx);
-    return this.insertPublicChannel(rawName, rawTopic, {});
+    return this.insertChannel(rawName, rawTopic, { kind: 'public_channel' });
   }
 
   /**
-   * Cria o Canal público pelo produto, para a Pessoa, na ordem da spec da F04 ("Conversas"),
-   * sob a trava de participação: 1) o `client_id` já usado por ela devolve o Canal já criado, sem
-   * gravar nada e ignorando nome e Tópico; 2) nome e Tópico pela regra da F02; 3) nome repetido
-   * entre todos os Canais é `channel_name_taken`; 4) grava o Canal e a participação de todas as
-   * Pessoas. `created` diz se o Canal foi criado agora.
+   * Cria o Canal, público ou privado, pelo produto, para a Pessoa, na ordem da spec da F04
+   * ("Conversas"), sob a trava de participação: 1) o `client_id` já usado por ela devolve o Canal
+   * já criado, sem gravar nada e ignorando tipo, nome e Tópico; 2) nome e Tópico pela regra da F02;
+   * 3) nome repetido entre todos os Canais, públicos e privados, é `channel_name_taken`; 4) grava
+   * o Canal e a participação: de todas as Pessoas no público, só de quem o criou no privado.
+   * `created` diz se o Canal foi criado agora.
    */
   @Transactional()
   async createChannel(
@@ -186,22 +195,22 @@ export class ConversationsService {
         created: false,
       };
     }
-    const channel = await this.insertPublicChannel(
-      input.name,
-      input.topic ?? '',
-      {
-        createdBy: creatorId,
-        clientId: input.clientId,
-      },
-    );
+    const channel = await this.insertChannel(input.name, input.topic ?? '', {
+      kind: input.kind,
+      createdBy: creatorId,
+      clientId: input.clientId,
+    });
     return { ...channel, created: true };
   }
 
-  /** O núcleo da criação do Canal público; quem chama já tomou a trava de participação. */
-  private async insertPublicChannel(
+  /**
+   * O núcleo da criação do Canal; quem chama já tomou a trava de participação. O Canal público
+   * inclui todas as Pessoas; o privado, só quem o criou, e por isso exige `createdBy`.
+   */
+  private async insertChannel(
     rawName: string,
     rawTopic: string,
-    origin: { createdBy?: string; clientId?: string },
+    origin: NewChannelOrigin,
   ): Promise<CreatedChannel> {
     const name = parseChannelName(rawName);
     if (!name.valid) {
@@ -218,7 +227,7 @@ export class ConversationsService {
     }
     const conversation = await conversations.save(
       conversations.create({
-        kind: 'public_channel',
+        kind: origin.kind,
         name: name.value,
         topic: topic.value,
         createdBy: origin.createdBy ?? null,
@@ -226,7 +235,10 @@ export class ConversationsService {
       }),
     );
 
-    const personIds = await this.people.listIds();
+    const personIds =
+      origin.kind === 'private_channel'
+        ? [origin.createdBy]
+        : await this.people.listIds();
     await this.insertMembers(
       personIds.map((personId) => ({
         conversationId: conversation.id,

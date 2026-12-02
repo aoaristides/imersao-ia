@@ -1,8 +1,8 @@
 import { Column, Entity } from 'typeorm';
 import { BaseEntity } from '../database/base.entity.js';
 
-/** Tipos de Conversa que existem. Na F02, só o Canal público (ADR 0024). */
-export type ConversationKind = 'public_channel';
+/** Tipos de Conversa que existem: o Canal público e o Canal privado (ADR 0024). */
+export type ConversationKind = 'public_channel' | 'private_channel';
 
 /** Canal público, Canal privado e Conversa direta numa tabela só (ADR 0024). */
 @Entity('conversations')

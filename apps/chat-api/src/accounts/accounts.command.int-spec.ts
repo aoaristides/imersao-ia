@@ -1,6 +1,6 @@
 import { Test, type TestingModule } from '@nestjs/testing';
 import { verify } from '@node-rs/argon2';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { ClsService } from 'nestjs-cls';
 import { DataSource } from 'typeorm';
 import { vi } from 'vitest';
@@ -121,13 +121,42 @@ describe('AccountsCommand', () => {
 
       const total = await moduleRef
         .get(DataSource)
-        .query<
-          { total: string }[]
-        >("SELECT count(*) AS total FROM conversations WHERE kind = 'public_channel'");
+        .query<{ total: string }[]>(
+          "SELECT count(*) AS total FROM conversations WHERE kind = 'public_channel'",
+        );
       const joined = (await channelsOf(email)).map((row) => row.name);
       expect(code).toBe(0);
       expect(joined).toEqual(expect.arrayContaining(names));
       expect(joined).toHaveLength(Number(total[0].total));
+    });
+
+    it('a conta nova não entra nos Canais privados', async () => {
+      const creator = await moduleRef.get(PeopleService).create({
+        email: uniqueEmail(),
+        name: 'Beto Lima',
+        password: PASSWORD,
+      });
+      const { conversation } = await runInCls(() =>
+        moduleRef.get(ConversationsService).createChannel(creator.id, {
+          kind: 'private_channel',
+          name: uniqueChannelName('privado'),
+          clientId: randomUUID(),
+        }),
+      );
+      const email = uniqueEmail();
+
+      const code = await runInCls(() =>
+        command.run(['create', email, 'Ana Souza']),
+      );
+
+      const members = await moduleRef
+        .get(DataSource)
+        .query<{ person_id: string }[]>(
+          'SELECT person_id FROM conversation_members WHERE conversation_id = $1',
+          [conversation.id],
+        );
+      expect(code).toBe(0);
+      expect(members.map((member) => member.person_id)).toEqual([creator.id]);
     });
 
     it('uma falha ao gravar a participação desfaz a criação da Pessoa', async () => {
