@@ -584,7 +584,8 @@ Legenda: "livre" é o e-mail sem linha de tentativas; o estado vale por e-mail n
 - A cada `intervalo de reconferência da Sessão no WebSocket`, a API reconfere as Sessões das abas
   conectadas, uma vez por Sessão. Se ela venceu ou foi revogada, a API emite `session.ended` e
   desconecta as abas dela. A reconferência renova a Sessão como uma requisição REST, então uma aba
-  aberta conta como uso.
+  aberta conta como uso. Na mesma volta, confere a participação de cada aba na Conversa aberta e
+  tira da sala a que deixou de ser Membro ("Digitando").
 
 ### 6.3 Digitando
 
@@ -593,6 +594,8 @@ Situação: `existe`.
 - Só a aba que abriu a Conversa, depois da conferência de participação ("Segurança"), recebe e
   repassa o "digitando" daquela Conversa. Ele nunca vai para as abas da própria Pessoa, não é
   guardado e não é reenviado na reconexão (HLD 6.2).
+- A aba de quem deixou de ser Membro sai da sala na reconferência seguinte: até lá, ainda recebe e
+  repassa o "digitando" daquela Conversa (spec da F04, seção "Comando de canais").
 - Quem digita avisa no máximo a cada `intervalo do aviso de digitando`, enquanto o texto não está
   vazio, e avisa que parou ao enviar, ao apagar todo o texto e ao trocar de Conversa.
 - Quem vê tira a Pessoa da lista no aviso de que parou ou depois da `expiração do digitando` sem
