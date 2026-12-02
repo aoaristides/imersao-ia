@@ -25,6 +25,8 @@ type AddPeopleStepProps = {
   /** O Canal privado a que as Pessoas serão adicionadas. */
   conversation: { id: string; name: string | null };
   isSubmitting: boolean;
+  /** O texto do botão secundário: "Pular" na criação do Canal, "Voltar" na lista de Membros. */
+  secondaryLabel: string;
   onSubmittingChange: (isSubmitting: boolean) => void;
   /** Chamada quando a adição deu certo, com a quantidade de Membros que o Canal passou a ter. */
   onAdded: (memberCount: number) => void;
@@ -42,6 +44,7 @@ type AddPeopleStepProps = {
 export function AddPeopleStep({
   conversation,
   isSubmitting,
+  secondaryLabel,
   onSubmittingChange,
   onAdded,
   onCloseAutoFocus,
@@ -204,7 +207,7 @@ export function AddPeopleStep({
         <div className="mt-1 flex justify-end gap-2">
           <DialogClose asChild>
             <Button type="button" variant="secondary" disabled={isSubmitting}>
-              Pular
+              {secondaryLabel}
             </Button>
           </DialogClose>
           <Button type="submit" loading={isSubmitting} disabled={chosen.length === 0}>

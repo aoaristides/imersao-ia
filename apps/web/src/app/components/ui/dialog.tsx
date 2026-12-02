@@ -14,6 +14,8 @@ type DialogContentProps = Omit<React.ComponentProps<typeof DialogPrimitive.Conte
   title: string;
   /** Texto de apoio abaixo do título. */
   description: string;
+  /** Mantém a descrição só para o leitor de tela, quando o desenho do diálogo não a mostra. */
+  isDescriptionHidden?: boolean;
 };
 
 /**
@@ -21,7 +23,14 @@ type DialogContentProps = Omit<React.ComponentProps<typeof DialogPrimitive.Conte
  * `z-50` sobre o overlay `z-40`. O botão X fica no canto, mas depois do conteúdo na ordem do DOM:
  * o Radix põe o foco no primeiro elemento focável, e ele deve ser o primeiro campo.
  */
-export function DialogContent({ title, description, className, children, ...props }: DialogContentProps) {
+export function DialogContent({
+  title,
+  description,
+  isDescriptionHidden,
+  className,
+  children,
+  ...props
+}: DialogContentProps) {
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-40 animate-fade-in bg-surface-overlay" />
@@ -33,7 +42,7 @@ export function DialogContent({ title, description, className, children, ...prop
         {...props}
       >
         <DialogPrimitive.Title className="pr-10 text-title font-black text-fg">{title}</DialogPrimitive.Title>
-        <DialogPrimitive.Description className="pr-10 text-small text-fg-muted">
+        <DialogPrimitive.Description className={cn("pr-10 text-small text-fg-muted", isDescriptionHidden && "sr-only")}>
           {description}
         </DialogPrimitive.Description>
         {children}

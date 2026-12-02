@@ -109,6 +109,22 @@ export class ConversationsService {
     return { conversation, memberCount: counts.get(conversation.id) ?? 0 };
   }
 
+  /**
+   * Os Membros da Conversa de que a Pessoa é Membro (`getForMember`), com `id` e `name`, em ordem
+   * alfabética do nome pelo `Intl.Collator('pt-BR')`, a mesma das outras listas por nome.
+   */
+  async listMembers(
+    conversationId: string,
+    personId: string,
+  ): Promise<Pick<Person, 'id' | 'name'>[]> {
+    const conversation = await this.getForMember(conversationId, personId);
+    const memberIds = await this.listMemberIds(conversation.id);
+    const people = await this.people.findByIds(memberIds);
+    return people
+      .map((member) => ({ id: member.id, name: member.name }))
+      .sort((a, b) => compareConversationNames(a.name, b.name));
+  }
+
   /** A quantidade de Membros de cada Conversa, numa consulta agrupada pelos ids. */
   async countMembers(conversationIds: string[]): Promise<Map<string, number>> {
     if (conversationIds.length === 0) {
