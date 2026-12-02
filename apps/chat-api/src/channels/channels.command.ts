@@ -7,6 +7,7 @@ const USAGE = [
   '  pnpm channels create <nome> ["<tópico>"]',
   '  pnpm channels set-topic <nome> "<tópico>"',
   '  pnpm channels list',
+  '  pnpm channels remove-member <nome> <e-mail>',
 ].join('\n');
 
 /** Código de saída: 0 deu certo, 1 falhou, 2 uso incorreto. */
@@ -24,7 +25,10 @@ export class ChannelsCommand {
 
   async run(args: string[]): Promise<ExitCode> {
     const [operation, ...params] = args;
-    if (operation === 'create' && (params.length === 1 || params.length === 2)) {
+    if (
+      operation === 'create' &&
+      (params.length === 1 || params.length === 2)
+    ) {
       return this.create(params[0], params[1]);
     }
     if (operation === 'set-topic' && params.length === 2) {
@@ -32,6 +36,9 @@ export class ChannelsCommand {
     }
     if (operation === 'list' && params.length === 0) {
       return this.list();
+    }
+    if (operation === 'remove-member' && params.length === 2) {
+      return this.removeMember(params[0], params[1]);
     }
 
     this.output.error(USAGE);
@@ -77,6 +84,19 @@ export class ChannelsCommand {
       );
     }
     return 0;
+  }
+
+  private async removeMember(name: string, email: string): Promise<ExitCode> {
+    try {
+      const { conversation, person } = await this.conversations.removeMember(
+        name,
+        email,
+      );
+      this.output.info(`${person.name} saiu de #${conversation.name}.`);
+      return 0;
+    } catch (error) {
+      return this.fail(error);
+    }
   }
 
   /** Erro de domínio vira mensagem e código 1; qualquer outro sobe. */

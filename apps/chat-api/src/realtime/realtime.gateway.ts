@@ -116,8 +116,43 @@ export class RealtimeGateway
           }
         }
       }
+      await this.recheckMemberships();
     } finally {
       this.isRechecking = false;
+    }
+  }
+
+  /**
+   * Reconfere a participação de cada socket que está na sala de uma Conversa. Quem deixou de ser
+   * Membro (removido pelo comando de canais, que não publica evento) sai da sala, e os outros dela
+   * recebem o `typing.stop`: a Pessoa removida deixa de receber e de repassar o "digitando" em até
+   * um intervalo de reconferência. A consulta fica aqui, e não no repasse do "digitando", que não
+   * vai ao banco a cada aviso. Uma falha da infraestrutura deixa o socket onde está até a próxima volta.
+   */
+  private async recheckMemberships(): Promise<void> {
+    for (const socket of this.server.sockets.sockets.values()) {
+      const conversationId = socket.data.conversationId;
+      if (conversationId === undefined || !socket.connected) {
+        continue;
+      }
+      try {
+        await this.conversations.getForMember(
+          conversationId,
+          socket.data.person.id,
+        );
+      } catch (error) {
+        if (!(error instanceof ConversationNotFoundError)) {
+          this.logger.error('Falha ao reconferir a participação.', error);
+          continue;
+        }
+        if (socket.data.conversationId === conversationId) {
+          socket.data.conversationId = undefined;
+          if (socket.data.requestedConversationId === conversationId) {
+            socket.data.requestedConversationId = undefined;
+          }
+          await this.leaveRoom(socket, conversationId);
+        }
+      }
     }
   }
 

@@ -3,6 +3,7 @@ import type { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adap
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUIDv7 } from 'node:crypto';
 import { isUUID } from 'class-validator';
+import { normalizeEmail } from '../common/normalize-email.js';
 import {
   PeopleService,
   type CreatePersonInput,
@@ -11,7 +12,11 @@ import type { Person } from '../people/person.entity.js';
 import { parseChannelName, parseTopic } from './channel-name.js';
 import { ChannelNameTakenError } from './channel-name-taken.error.js';
 import { ChannelNotFoundError } from './channel-not-found.error.js';
+import { ChannelNotPrivateError } from './channel-not-private.error.js';
 import { ConversationMember } from './conversation-member.entity.js';
+import { LastMemberError } from './last-member.error.js';
+import { NotAMemberError } from './not-a-member.error.js';
+import { PersonNotFoundError } from './person-not-found.error.js';
 import { ConversationNotFoundError } from './conversation-not-found.error.js';
 import { Conversation } from './conversation.entity.js';
 import { InvalidChannelError } from './invalid-channel.error.js';
@@ -383,6 +388,47 @@ export class ConversationsService {
       addedPersonIds,
       memberCount: counts.get(conversationId) ?? 0,
     };
+  }
+
+  /**
+   * Remove a Pessoa do Canal privado de nome `rawName` (comando de canais; spec da F04): apaga a
+   * participação e não publica evento. Recusa Canal inexistente, Canal público, e-mail sem conta,
+   * Pessoa que não é Membro e o último Membro, sem mudar nada. A linha do Canal fica travada na
+   * transação, para duas remoções ao mesmo tempo não esvaziarem o Canal.
+   */
+  @Transactional()
+  async removeMember(
+    rawName: string,
+    email: string,
+  ): Promise<{ conversation: Conversation; person: Person }> {
+    const name = rawName.normalize('NFC');
+    const conversation = await this.txHost.tx
+      .getRepository(Conversation)
+      .findOne({ where: { name }, lock: { mode: 'for_no_key_update' } });
+    if (!conversation) {
+      throw new ChannelNotFoundError(name);
+    }
+    if (conversation.kind !== 'private_channel') {
+      throw new ChannelNotPrivateError(name);
+    }
+    const person = await this.people.findByEmail(email);
+    if (!person) {
+      throw new PersonNotFoundError(normalizeEmail(email));
+    }
+
+    const members = this.txHost.tx.getRepository(ConversationMember);
+    const membership = await members.findOneBy({
+      conversationId: conversation.id,
+      personId: person.id,
+    });
+    if (!membership) {
+      throw new NotAMemberError(person.email, name);
+    }
+    if ((await members.countBy({ conversationId: conversation.id })) === 1) {
+      throw new LastMemberError(name);
+    }
+    await members.delete({ id: membership.id });
+    return { conversation, person };
   }
 
   /**
