@@ -12,7 +12,7 @@ test("a barra lateral lista os Canais em ordem alfabética e abre um pelo clique
   await expect(sidebar.getByRole("button", { name: "Canais" })).toBeVisible();
   const links = sidebar.getByRole("link");
   await expect(links).toHaveText([first.name, second.name]);
-  await expect(sidebar.getByText("Adicionar canal")).toHaveCount(0);
+  await expect(sidebar.getByRole("button", { name: "Adicionar canal" })).toBeVisible();
   await expect(sidebar.getByText("Mensagens diretas")).toHaveCount(0);
   await expect(sidebar.getByText("Agentes")).toHaveCount(0);
 

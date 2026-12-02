@@ -3,17 +3,36 @@ import type { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adap
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUIDv7 } from 'node:crypto';
 import { isUUID } from 'class-validator';
-import { PeopleService, type CreatePersonInput } from '../people/people.service.js';
+import {
+  PeopleService,
+  type CreatePersonInput,
+} from '../people/people.service.js';
 import type { Person } from '../people/person.entity.js';
 import { parseChannelName, parseTopic } from './channel-name.js';
+import { ChannelNameTakenError } from './channel-name-taken.error.js';
 import { ChannelNotFoundError } from './channel-not-found.error.js';
 import { ConversationMember } from './conversation-member.entity.js';
 import { ConversationNotFoundError } from './conversation-not-found.error.js';
 import { Conversation } from './conversation.entity.js';
 import { InvalidChannelError } from './invalid-channel.error.js';
+import { compareConversationNames } from './name-order.js';
 import { takePublicMembershipLock } from './public-membership-lock.js';
 
 const MEMBERS_PER_INSERT = 1000;
+
+/** A Conversa e a quantidade de Membros dela. */
+export interface ConversationWithCount {
+  conversation: Conversation;
+  memberCount: number;
+}
+
+/** O que a Pessoa informa para criar um Canal pelo produto. */
+export interface CreateChannelInput {
+  kind: 'public_channel';
+  name: string;
+  topic?: string;
+  clientId: string;
+}
 
 /** Um Canal criado e quantas Pessoas entraram nele. */
 export interface CreatedChannel {
@@ -37,9 +56,12 @@ export class ConversationsService {
     @Inject(PeopleService) private readonly people: PeopleService,
   ) {}
 
-  /** As Conversas de que a Pessoa é Membro, em ordem alfabética do nome. */
-  listForMember(personId: string): Promise<Conversation[]> {
-    return this.txHost.tx
+  /**
+   * As Conversas de que a Pessoa é Membro, com a quantidade de Membros, em ordem alfabética do
+   * nome pelo `Intl.Collator('pt-BR')` (e não pela collation do banco).
+   */
+  async listForMember(personId: string): Promise<ConversationWithCount[]> {
+    const conversations = await this.txHost.tx
       .getRepository(Conversation)
       .createQueryBuilder('conversation')
       .innerJoin(
@@ -48,8 +70,46 @@ export class ConversationsService {
         'member.conversation_id = conversation.id AND member.person_id = :personId',
         { personId },
       )
-      .orderBy('conversation.name', 'ASC')
       .getMany();
+    const counts = await this.countMembers(
+      conversations.map((conversation) => conversation.id),
+    );
+    return conversations
+      .sort((a, b) => compareConversationNames(a.name, b.name))
+      .map((conversation) => ({
+        conversation,
+        memberCount: counts.get(conversation.id) ?? 0,
+      }));
+  }
+
+  /** A Conversa de que a Pessoa é Membro (`getForMember`), com a quantidade de Membros. */
+  async getDetailsForMember(
+    conversationId: string,
+    personId: string,
+  ): Promise<ConversationWithCount> {
+    const conversation = await this.getForMember(conversationId, personId);
+    const counts = await this.countMembers([conversation.id]);
+    return { conversation, memberCount: counts.get(conversation.id) ?? 0 };
+  }
+
+  /** A quantidade de Membros de cada Conversa, numa consulta agrupada pelos ids. */
+  async countMembers(conversationIds: string[]): Promise<Map<string, number>> {
+    if (conversationIds.length === 0) {
+      return new Map();
+    }
+    const rows = await this.txHost.tx
+      .getRepository(ConversationMember)
+      .createQueryBuilder('member')
+      .select('member.conversation_id', 'conversation_id')
+      .addSelect('count(*)', 'member_count')
+      .where('member.conversation_id IN (:...conversationIds)', {
+        conversationIds,
+      })
+      .groupBy('member.conversation_id')
+      .getRawMany<{ conversation_id: string; member_count: string }>();
+    return new Map(
+      rows.map((row) => [row.conversation_id, Number(row.member_count)]),
+    );
   }
 
   /** Os ids de todos os Membros da Conversa, numa consulta só. */
@@ -98,6 +158,51 @@ export class ConversationsService {
     rawName: string,
     rawTopic = '',
   ): Promise<CreatedChannel> {
+    await takePublicMembershipLock(this.txHost.tx);
+    return this.insertPublicChannel(rawName, rawTopic, {});
+  }
+
+  /**
+   * Cria o Canal público pelo produto, para a Pessoa, na ordem da spec da F04 ("Conversas"),
+   * sob a trava de participação: 1) o `client_id` já usado por ela devolve o Canal já criado, sem
+   * gravar nada e ignorando nome e Tópico; 2) nome e Tópico pela regra da F02; 3) nome repetido
+   * entre todos os Canais é `channel_name_taken`; 4) grava o Canal e a participação de todas as
+   * Pessoas. `created` diz se o Canal foi criado agora.
+   */
+  @Transactional()
+  async createChannel(
+    creatorId: string,
+    input: CreateChannelInput,
+  ): Promise<CreatedChannel & { created: boolean }> {
+    await takePublicMembershipLock(this.txHost.tx);
+    const existing = await this.txHost.tx
+      .getRepository(Conversation)
+      .findOneBy({ createdBy: creatorId, clientId: input.clientId });
+    if (existing) {
+      const counts = await this.countMembers([existing.id]);
+      return {
+        conversation: existing,
+        memberCount: counts.get(existing.id) ?? 0,
+        created: false,
+      };
+    }
+    const channel = await this.insertPublicChannel(
+      input.name,
+      input.topic ?? '',
+      {
+        createdBy: creatorId,
+        clientId: input.clientId,
+      },
+    );
+    return { ...channel, created: true };
+  }
+
+  /** O núcleo da criação do Canal público; quem chama já tomou a trava de participação. */
+  private async insertPublicChannel(
+    rawName: string,
+    rawTopic: string,
+    origin: { createdBy?: string; clientId?: string },
+  ): Promise<CreatedChannel> {
     const name = parseChannelName(rawName);
     if (!name.valid) {
       throw new InvalidChannelError(name.reason);
@@ -107,22 +212,26 @@ export class ConversationsService {
       throw new InvalidChannelError(topic.reason);
     }
 
-    await takePublicMembershipLock(this.txHost.tx);
     const conversations = this.txHost.tx.getRepository(Conversation);
     if (await conversations.existsBy({ name: name.value })) {
-      throw new InvalidChannelError(`Já existe um Canal com o nome ${name.value}.`);
+      throw new ChannelNameTakenError(name.value);
     }
     const conversation = await conversations.save(
       conversations.create({
         kind: 'public_channel',
         name: name.value,
         topic: topic.value,
+        createdBy: origin.createdBy ?? null,
+        clientId: origin.clientId ?? null,
       }),
     );
 
     const personIds = await this.people.listIds();
     await this.insertMembers(
-      personIds.map((personId) => ({ conversationId: conversation.id, personId })),
+      personIds.map((personId) => ({
+        conversationId: conversation.id,
+        personId,
+      })),
     );
     return { conversation, memberCount: personIds.length };
   }
@@ -133,7 +242,9 @@ export class ConversationsService {
    * tempo não deixam a Pessoa fora do Canal. Falhar na participação desfaz a criação da Pessoa.
    */
   @Transactional()
-  async createPersonInPublicChannels(input: CreatePersonInput): Promise<Person> {
+  async createPersonInPublicChannels(
+    input: CreatePersonInput,
+  ): Promise<Person> {
     await takePublicMembershipLock(this.txHost.tx);
     const person = await this.people.create(input);
     await this.joinPublicChannels(person.id);
@@ -193,7 +304,11 @@ export class ConversationsService {
       .where("conversation.kind = 'public_channel'")
       .groupBy('conversation.id')
       .orderBy('conversation.name', 'ASC')
-      .getRawMany<{ name: string; topic: string | null; member_count: string }>();
+      .getRawMany<{
+        name: string;
+        topic: string | null;
+        member_count: string;
+      }>();
     return rows.map((row) => ({
       name: row.name,
       topic: row.topic,

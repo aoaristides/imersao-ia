@@ -1,7 +1,7 @@
 type FieldProps = {
   /** O `id` do controle: liga o rótulo e a mensagem a ele. */
   id: string;
-  label: string;
+  label: React.ReactNode;
   /** Mensagem de erro, abaixo do controle; o controle aponta para ela por `aria-describedby`. */
   error?: string;
   children: React.ReactNode;

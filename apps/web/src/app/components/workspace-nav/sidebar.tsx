@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { AddChannelAction } from "@/app/components/workspace-nav/add-channel-action";
 import { SidebarError } from "@/app/components/workspace-nav/sidebar-error";
 import { SidebarRow } from "@/app/components/workspace-nav/sidebar-row";
 import { SidebarSection } from "@/app/components/workspace-nav/sidebar-section";
@@ -28,6 +29,9 @@ async function SidebarChannels() {
             <SidebarRow href={`/conversas/${channel.id}`} name={channel.name ?? ""} />
           </li>
         ))}
+        <li>
+          <AddChannelAction />
+        </li>
       </ul>
     </SidebarSection>
   );

@@ -1,6 +1,6 @@
 # 01: Criar um Canal público pela barra lateral
 
-**Status:** concluída
+**Status:** em andamento
 
 **O que construir:** a Pessoa clica em "Adicionar canal", preenche o nome e o Tópico e cria um Canal
 público, que abre vazio, com "Este é o começo do canal #nome" e o foco na caixa de mensagem. O nome
@@ -14,7 +14,7 @@ chegada sem recarregar é da 03. Referências:
 
 **Bloqueada por:** Nenhuma (pode começar imediatamente)
 
-- [x] **CA1** · No Figma, o rótulo "Descrição" do diálogo "Criar canal" vira "Tópico", nos três
+- [ ] **CA1** · No Figma, o rótulo "Descrição" do diálogo "Criar canal" vira "Tópico", nos três
   frames, e um frame novo mostra a falha ao criar, com o que foi preenchido
   (`docs/design-system.md`, "Do código para o Figma"), antes do código da tela.
 - [x] **CA2** · `conversations` ganha `created_by` e `client_id`, opcionais, com unicidade parcial

@@ -1,4 +1,12 @@
-import { Controller, Get, Inject, Param, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Inject,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { AuthGuard } from '../sessions/auth.guard.js';
 import { CurrentPerson } from '../sessions/current-person.decorator.js';
 import type { SessionPerson } from '../sessions/sessions.service.js';
@@ -6,6 +14,7 @@ import {
   toConversationResponse,
   type ConversationResponse,
 } from './conversation.response.js';
+import { CreateConversationDto } from './create-conversation.dto.js';
 import { ConversationsService } from './conversations.service.js';
 
 @Controller('conversations')
@@ -21,7 +30,26 @@ export class ConversationsController {
     @CurrentPerson() person: SessionPerson,
   ): Promise<{ conversations: ConversationResponse[] }> {
     const conversations = await this.conversations.listForMember(person.id);
-    return { conversations: conversations.map(toConversationResponse) };
+    return {
+      conversations: conversations.map((item) =>
+        toConversationResponse(item.conversation, item.memberCount),
+      ),
+    };
+  }
+
+  @Post()
+  async create(
+    @CurrentPerson() person: SessionPerson,
+    @Body() dto: CreateConversationDto,
+  ): Promise<{ conversation: ConversationResponse }> {
+    const { conversation, memberCount } =
+      await this.conversations.createChannel(person.id, {
+        kind: dto.kind,
+        name: dto.name,
+        topic: dto.topic,
+        clientId: dto.client_id,
+      });
+    return { conversation: toConversationResponse(conversation, memberCount) };
   }
 
   @Get(':id')
@@ -29,7 +57,8 @@ export class ConversationsController {
     @CurrentPerson() person: SessionPerson,
     @Param('id') id: string,
   ): Promise<{ conversation: ConversationResponse }> {
-    const conversation = await this.conversations.getForMember(id, person.id);
-    return { conversation: toConversationResponse(conversation) };
+    const { conversation, memberCount } =
+      await this.conversations.getDetailsForMember(id, person.id);
+    return { conversation: toConversationResponse(conversation, memberCount) };
   }
 }
